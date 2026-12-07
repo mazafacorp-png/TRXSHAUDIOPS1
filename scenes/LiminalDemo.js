@@ -3,11 +3,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { preparePS1Model } from '../engine/ModelLoader.js';
 import {
+  applyPS1DanceDeform,
   breathingUniforms,
   createBreathingWallMaterial,
   createMeltingMaterial,
   createPS1Material,
   createProceduralTexture,
+  danceUniforms,
   meltingUniforms,
 } from '../engine/PS1Material.js';
 
@@ -783,8 +785,25 @@ export function buildLiminalDemo(scene, onNotify = null) {
   scene.add(darkGreenLightningLight);
 
   // =========================================================
-  // 6. 3-LEVEL PROGRESSIVE DOOR GATES
+  // 6. 3-LEVEL PROGRESSIVE & LOCK-IN DOOR GATES
   // =========================================================
+  const gateSoundMat = new THREE.MeshBasicMaterial({
+    color: 0x39ff14,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const gateSoundMesh = addBox(12.25, 1.6, -14.0, 0.16, 3.2, 6.0, gateSoundMat, false);
+  const gateSoundCollider = {
+    minX: 12.0,
+    maxX: 12.5,
+    minY: -99,
+    maxY: -99,
+    minZ: -17.0,
+    maxZ: -11.0,
+  };
+  colliders.push(gateSoundCollider);
+
   const gateEyesMat = new THREE.MeshBasicMaterial({
     color: 0xff1144,
     transparent: true,
@@ -819,20 +838,180 @@ export function buildLiminalDemo(scene, onNotify = null) {
   };
   colliders.push(gateBackCollider);
 
-  let unlockedLevel = 1;
-  function setUnlockedLevel(level) {
-    unlockedLevel = level;
-    const eyesOpen = level >= 2;
-    gateEyesMesh.visible = !eyesOpen;
-    gateEyesCollider.minY = eyesOpen ? -99 : 0;
-    gateEyesCollider.maxY = eyesOpen ? -99 : 3.3;
+  const gateStates = {
+    soundLocked: false,
+    eyesLocked: true,
+    backLocked: true,
+  };
 
-    const backOpen = level >= 3;
-    gateBackMesh.visible = !backOpen;
-    gateBackCollider.minY = backOpen ? -99 : 0;
-    gateBackCollider.maxY = backOpen ? -99 : 3.6;
+  function setGateStates(next = {}) {
+    const soundLocked = Boolean(next.soundLocked);
+    const eyesLocked = next.eyesLocked !== undefined ? Boolean(next.eyesLocked) : true;
+    const backLocked = next.backLocked !== undefined ? Boolean(next.backLocked) : true;
+
+    gateStates.soundLocked = soundLocked;
+    gateStates.eyesLocked = eyesLocked;
+    gateStates.backLocked = backLocked;
+
+    gateSoundMesh.visible = soundLocked;
+    gateSoundCollider.minY = soundLocked ? 0 : -99;
+    gateSoundCollider.maxY = soundLocked ? 3.3 : -99;
+
+    gateEyesMesh.visible = eyesLocked;
+    gateEyesCollider.minY = eyesLocked ? 0 : -99;
+    gateEyesCollider.maxY = eyesLocked ? 3.3 : -99;
+
+    gateBackMesh.visible = backLocked;
+    gateBackCollider.minY = backLocked ? 0 : -99;
+    gateBackCollider.maxY = backLocked ? 3.6 : -99;
+  }
+
+  function setUnlockedLevel(level) {
+    setGateStates({
+      soundLocked: false,
+      eyesLocked: level < 2,
+      backLocked: level < 3,
+    });
   }
   setUnlockedLevel(1);
+
+  function getPlayerRoom(pos) {
+    if (!pos) return 'hall';
+    if (pos.x > 13.3 && pos.z < -9.5 && pos.z > -18.5) return 'sound';
+    if (pos.x < -13.3 && pos.z < -9.5 && pos.z > -18.5) return 'eyes';
+    if (pos.z < -27.6 && Math.abs(pos.x) < 7.2) return 'back';
+    return 'hall';
+  }
+
+  // =========================================================
+  // 7. 4 DANCING BLEEDING-EYE KIZUNA AVATARS (ONE PER ROOM)
+  // =========================================================
+  const KIZUNA_PLACEMENTS = [
+    { x: -3.1, z: -11.8, rotY: 0.42, style: 0, phase: 0.0 },   // Main Hall: Hybrid Trap Bounce
+    { x: 19.0, z: -11.2, rotY: -0.45, style: 1, phase: 1.4 },  // JBL Room: Club Sway & Alt Pump
+    { x: -18.5, z: -15.6, rotY: 0.85, style: 2, phase: 2.8 },  // Eyes Room: Hypnotic S-Wave
+    { x: 3.3, z: -32.2, rotY: -0.65, style: 3, phase: 4.1 },   // Back Chamber: Hard Rave Sky Pump
+  ];
+  const kizunaPuddles = [];
+  const kizunaDrops = [];
+  const kizunaPuddleMat = createPS1Material({
+    color: 0xa80014,
+    emissive: 0x4d0008,
+    emissiveIntensity: 0.75,
+  });
+  const kizunaPuddleGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.025, 8);
+  const kizunaDropGeo = new THREE.OctahedronGeometry(0.032, 0);
+  const kizunaDropMat = new THREE.MeshLambertMaterial({
+    color: 0xd80015,
+    emissive: 0x82000e,
+    emissiveIntensity: 1.0,
+  });
+
+  function buildEyeBloodStreamGeo(sideSign, xOff, yPeak, zEnd, radius) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sideSign * xOff, -0.226 - yPeak, 3.605),
+      new THREE.Vector3(sideSign * (xOff + 0.003), -0.232 - yPeak, 3.555),
+      new THREE.Vector3(sideSign * (xOff - 0.002), -0.222 - yPeak * 0.5, 3.495),
+      new THREE.Vector3(sideSign * (xOff - 0.006), -0.200, 3.435),
+      new THREE.Vector3(sideSign * (xOff - 0.008), -0.206, 3.25),
+      new THREE.Vector3(sideSign * (xOff - 0.010), -0.220, zEnd),
+    ]);
+    return new THREE.TubeGeometry(curve, 14, radius, 5, false);
+  }
+
+  for (let i = 0; i < KIZUNA_PLACEMENTS.length; i++) {
+    const spec = KIZUNA_PLACEMENTS[i];
+    const puddle = new THREE.Mesh(kizunaPuddleGeo, kizunaPuddleMat);
+    puddle.position.set(spec.x, 0.015, spec.z);
+    scene.add(puddle);
+    kizunaPuddles.push(puddle);
+
+    for (const sideSign of [-1, 1]) {
+      const drop = new THREE.Mesh(kizunaDropGeo, kizunaDropMat);
+      drop.scale.set(0.65, 2.2, 0.65);
+      scene.add(drop);
+      const fwdZ = Math.cos(spec.rotY) * 0.1;
+      const sideX = Math.cos(spec.rotY) * (sideSign * 0.04) + Math.sin(spec.rotY) * 0.1;
+      const sideZ = -Math.sin(spec.rotY) * (sideSign * 0.04) + fwdZ;
+      kizunaDrops.push({
+        mesh: drop,
+        x: spec.x + sideX,
+        z: spec.z + sideZ,
+        y: 0.2 + ((i * 2 + (sideSign > 0 ? 1 : 0)) * 0.19) % 1.35,
+        vy: 0.48 + (i % 3) * 0.16,
+      });
+    }
+  }
+
+  gltfLoader.load(
+    './assets/models/kizuna_ai.glb',
+    (gltf) => {
+      for (const spec of KIZUNA_PLACEMENTS) {
+        const clone = gltf.scene.clone(true);
+        const cloneMatMap = new Map();
+
+        clone.traverse((child) => {
+          if (!child.isMesh) return;
+          const srcMats = Array.isArray(child.material) ? child.material : [child.material];
+          const nextMats = srcMats.map((m) => {
+            if (!m) return m;
+            if (cloneMatMap.has(m)) return cloneMatMap.get(m);
+            const cm = m.clone();
+            cm.userData = { ...cm.userData, ps1SnapApplied: false, ps1DanceApplied: false };
+            cm.doubleSided = true;
+            cm.side = THREE.DoubleSide;
+            if (cm.map) {
+              cm.map.magFilter = THREE.NearestFilter;
+              cm.map.minFilter = THREE.NearestFilter;
+              cm.map.generateMipmaps = false;
+              cm.map.needsUpdate = true;
+            }
+            if (typeof cm.metalness === 'number') {
+              cm.metalness = Math.min(cm.metalness, 0.2);
+            }
+            if (typeof cm.roughness === 'number') {
+              cm.roughness = Math.max(cm.roughness, 0.72);
+            }
+            applyPS1DanceDeform(cm, spec.style, spec.phase);
+            cloneMatMap.set(m, cm);
+            return cm;
+          });
+          child.material = Array.isArray(child.material) ? nextMats : nextMats[0];
+        });
+
+        // Attach 3D crimson eye-blood directly inside KizunaRoot so it dances with her head
+        const kizunaRoot = clone.getObjectByName('KizunaRoot') || clone;
+        const eyeBloodMat = new THREE.MeshLambertMaterial({
+          color: 0xe60018,
+          emissive: 0x990010,
+          emissiveIntensity: 1.15,
+        });
+        applyPS1DanceDeform(eyeBloodMat, spec.style, spec.phase);
+
+        const beadGeo = new THREE.SphereGeometry(0.022, 6, 5);
+        for (const sideSign of [-1, 1]) {
+          // Under-eye blood welling bead
+          const bead = new THREE.Mesh(beadGeo, eyeBloodMat);
+          bead.position.set(sideSign * 0.093, -0.224, 3.602);
+          bead.scale.set(1.5, 0.85, 0.9);
+          kizunaRoot.add(bead);
+
+          // Main + inner + outer blood streams hugging cheeks down onto chest
+          kizunaRoot.add(
+            new THREE.Mesh(buildEyeBloodStreamGeo(sideSign, 0.093, 0.004, 2.82, 0.014), eyeBloodMat),
+            new THREE.Mesh(buildEyeBloodStreamGeo(sideSign, 0.070, 0.0, 3.28, 0.0085), eyeBloodMat),
+            new THREE.Mesh(buildEyeBloodStreamGeo(sideSign, 0.115, -0.002, 3.22, 0.0085), eyeBloodMat)
+          );
+        }
+
+        clone.position.set(spec.x, 0.0, spec.z);
+        clone.rotation.y = spec.rotY;
+        scene.add(clone);
+      }
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání kizuna_ai.glb:', err)
+  );
 
   const eyesSoundOrigin = new THREE.Vector3(-18.0, 2.0, -14.0);
   const breathingSoundOrigin = new THREE.Vector3(0, 2.0, -34.0);
@@ -910,31 +1089,50 @@ export function buildLiminalDemo(scene, onNotify = null) {
   });
 
   interactables.push({
-    position: new THREE.Vector3(-11.2, 1.6, -14.0),
-    radius: 2.8,
-    requiredLevel: 2,
-    prompt: '[E] ZAMČENO — DOHRÁT TRACK 1',
+    position: new THREE.Vector3(12.25, 1.6, -14.0),
+    radius: 3.1,
+    gateKey: 'sound',
+    requiredLevel: 1,
+    prompt: '[E] BRÁNA ZAVŘENA — DOHRÁT TRACK 1',
     onInteract: ({ onGateInteract }) => {
       if (onGateInteract) {
-        onGateInteract(2);
+        onGateInteract(1, 'sound');
       }
     },
   });
 
   interactables.push({
-    position: new THREE.Vector3(0, 1.8, -23.2),
-    radius: 2.8,
+    position: new THREE.Vector3(-12.25, 1.6, -14.0),
+    radius: 3.1,
+    gateKey: 'eyes',
+    requiredLevel: 2,
+    prompt: '[E] ZAMČENO — DOHRÁT TRACK 1',
+    onInteract: ({ onGateInteract }) => {
+      if (onGateInteract) {
+        onGateInteract(2, 'eyes');
+      }
+    },
+  });
+
+  interactables.push({
+    position: new THREE.Vector3(0, 1.8, -24.25),
+    radius: 3.1,
+    gateKey: 'back',
     requiredLevel: 3,
     prompt: '[E] ZAMČENO — DOHRÁT TRACK 2',
     onInteract: ({ onGateInteract }) => {
       if (onGateInteract) {
-        onGateInteract(3);
+        onGateInteract(3, 'back');
       }
     },
   });
 
   let breathClock = 0;
   let breathPhase = 0;
+  let dancePhase = 0;
+  let smoothDanceSub = 0;
+  let smoothDanceBass = 0;
+  let smoothDanceKick = 0;
   let smoothDrive = 0;
   let smoothMid = 0;
   let smoothHigh = 0;
@@ -999,6 +1197,33 @@ export function buildLiminalDemo(scene, onNotify = null) {
     energyAvg += (energy - energyAvg) * (1.0 - Math.exp(-dt * 0.8));
     const isDropSurge = energy > Math.max(0.34, energyAvg * 1.06);
     const isSubDrop = isDropSurge && (sub > 0.24 || dropTransient > 0.28);
+
+    // Kizuna avatars beat-synced dance phase + eye blood drops
+    dancePhase += dt * (4.2 + sub * 3.4 + bass * 1.6);
+    smoothDanceSub += (sub - smoothDanceSub) * (1.0 - Math.exp(-dt * 18.0));
+    smoothDanceBass += (bass - smoothDanceBass) * (1.0 - Math.exp(-dt * 16.0));
+    smoothDanceKick = Math.max(kickHit, smoothDanceKick * Math.exp(-dt * 12.0));
+    danceUniforms.uDanceTime.value = time;
+    danceUniforms.uDancePhase.value = dancePhase;
+    danceUniforms.uDanceSub.value = smoothDanceSub;
+    danceUniforms.uDanceBass.value = smoothDanceBass;
+    danceUniforms.uDanceKick.value = smoothDanceKick;
+    danceUniforms.uDanceHigh.value = bands.high ?? 0;
+
+    const kizPuddleScale = 1.0 + sub * 0.22 + dropTransient * 0.24;
+    for (const puddle of kizunaPuddles) {
+      puddle.scale.set(kizPuddleScale, 1.0, kizPuddleScale);
+    }
+    const kizFallBoost = 1.0 + sub * 1.8 + dropTransient * 1.6;
+    for (const kd of kizunaDrops) {
+      kd.vy += 2.4 * kizFallBoost * dt;
+      kd.y -= kd.vy * dt;
+      if (kd.y <= 0.03) {
+        kd.y = 1.46;
+        kd.vy = 0.45 + Math.random() * 0.35;
+      }
+      kd.mesh.position.set(kd.x, kd.y, kd.z);
+    }
 
     // Front Main Hall: Glowing White Trash Bin + 20-80 Hz Green/Purple Drop Flash
     whiteBinGroup.rotation.y += dt * (0.9 + sub * 4.5);
@@ -1301,6 +1526,9 @@ export function buildLiminalDemo(scene, onNotify = null) {
     darkBoltMatB.opacity = darkBoltFlash * 0.9;
     darkGreenLightningLight.intensity = darkBoltFlash * 18.0;
 
+    if (gateSoundMesh.visible) {
+      gateSoundMat.opacity = 0.35 + 0.22 * Math.sin(time * 6.5) + sub * 0.22;
+    }
     if (gateEyesMesh.visible) {
       gateEyesMat.opacity = 0.35 + 0.2 * Math.sin(time * 6.0) + sub * 0.2;
     }
@@ -1349,6 +1577,9 @@ export function buildLiminalDemo(scene, onNotify = null) {
     soundOrigin,
     soundOrigins: [soundOrigin, breathingSoundOrigin, eyesSoundOrigin],
     setUnlockedLevel,
+    setGateStates,
+    getGateStates: () => ({ ...gateStates }),
+    getPlayerRoom,
     update,
   };
 }

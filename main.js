@@ -60,6 +60,10 @@ let panelOpen = false;
 let devMode = new URLSearchParams(window.location.search).has('dev');
 let toastTimer = 0;
 let currentLevel = 1;
+let stage = 1;
+let roomLockedIn = false;
+let waitingForRoomEntry = false;
+let gateState = { soundLocked: false, eyesLocked: true, backLocked: true };
 let progressionStarted = false;
 let levelLoading = false;
 let customUserTrack = false;
@@ -85,6 +89,20 @@ const LEVEL_TRACKS = [
   },
 ];
 
+function syncGates(next) {
+  gateState = {
+    soundLocked: Boolean(next.soundLocked),
+    eyesLocked: Boolean(next.eyesLocked),
+    backLocked: Boolean(next.backLocked),
+  };
+  if (typeof demo.setGateStates === 'function') {
+    demo.setGateStates(gateState);
+  } else if (typeof demo.setUnlockedLevel === 'function') {
+    demo.setUnlockedLevel(gateState.backLocked ? (gateState.eyesLocked ? 1 : 2) : 3);
+  }
+}
+syncGates(gateState);
+
 function formatClock(sec) {
   const s = Math.max(0, Math.ceil(sec));
   const m = Math.floor(s / 60);
@@ -92,7 +110,7 @@ function formatClock(sec) {
   return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
-async function startLevel(level, notify = true) {
+async function startLevel(level, notify = true, forceLoop = null) {
   if (levelLoading) return;
   const clamped = Math.max(1, Math.min(3, level));
   const spec = LEVEL_TRACKS[clamped - 1];
@@ -102,13 +120,10 @@ async function startLevel(level, notify = true) {
   try {
     currentLevel = clamped;
     progressionStarted = true;
-    if (typeof demo.setUnlockedLevel === 'function') {
-      demo.setUnlockedLevel(clamped);
-    }
     devLevelButtons.forEach((btn) => {
       btn.classList.toggle('active', parseInt(btn.dataset.level, 10) === clamped);
     });
-    const shouldLoop = clamped >= 3;
+    const shouldLoop = forceLoop !== null ? forceLoop : false;
     await audio.loadUrl(spec.url, spec.name, shouldLoop);
     audioTrackLabel.textContent = spec.name;
     if (notify) {
@@ -122,17 +137,51 @@ async function startLevel(level, notify = true) {
   }
 }
 
+function devJumpToLevel(lvl) {
+  customUserTrack = false;
+  stage = lvl;
+  roomLockedIn = false;
+  waitingForRoomEntry = false;
+  syncGates({
+    soundLocked: false,
+    eyesLocked: lvl < 2,
+    backLocked: lvl < 3,
+  });
+  startLevel(lvl, true, lvl >= 3);
+}
+
 audio.onTrackEnded = () => {
   if (customUserTrack) return;
-  if (currentLevel < 3) {
-    startLevel(currentLevel + 1, true);
+  if (stage === 1) {
+    stage = 2;
+    roomLockedIn = false;
+    waitingForRoomEntry = true;
+    syncGates({ soundLocked: false, eyesLocked: false, backLocked: true });
+    showToast('TRACK 1 DOHRÁN · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)!', 4.5);
+  } else if (stage === 2) {
+    stage = 3;
+    roomLockedIn = false;
+    waitingForRoomEntry = true;
+    syncGates({ soundLocked: false, eyesLocked: false, backLocked: false });
+    showToast('TRACK 2 DOHRÁN · VEJDI DO ZADNÍ KOMORY S HLAVOU!', 4.5);
+  } else if (stage === 3) {
+    stage = 4;
+    roomLockedIn = false;
+    waitingForRoomEntry = false;
+    syncGates({ soundLocked: false, eyesLocked: false, backLocked: false });
+    showToast('VŠECHNY 3 TRACKY DOHRÁNY — VOLNÝ POHYB!', 4.5);
+    startLevel(3, false, true);
   }
 };
 
 async function ensureProgressionAudio() {
   await audio.start(false);
   if (!customUserTrack && !progressionStarted) {
-    await startLevel(currentLevel, false);
+    stage = 1;
+    roomLockedIn = false;
+    waitingForRoomEntry = false;
+    syncGates({ soundLocked: false, eyesLocked: true, backLocked: true });
+    await startLevel(1, false, false);
   }
 }
 
@@ -181,9 +230,16 @@ function setBreathMode(mode, notify = false) {
   }
 }
 
+function isGateClosed(item) {
+  if (item.gateKey) {
+    return Boolean(gateState[`${item.gateKey}Locked`]);
+  }
+  return Boolean(item.requiredLevel && currentLevel < item.requiredLevel);
+}
+
 function tryInteract() {
   for (const item of demo.interactables) {
-    if (item.requiredLevel && currentLevel >= item.requiredLevel) {
+    if ((item.gateKey || item.requiredLevel) && !isGateClosed(item)) {
       continue;
     }
     const dist = player.position.distanceTo(item.position);
@@ -205,10 +261,11 @@ function tryInteract() {
         },
         onGateInteract: (reqLevel) => {
           const p = audio.getTrackProgress();
+          const verb = roomLockedIn ? 'BRÁNA ZAVŘENA' : 'ZAMČENO';
           const base =
-            p.duration > 0
-              ? `ZAMČENO — DOHRÁT TRACK (${formatClock(p.remaining)})`
-              : `ZAMČENO — VYŽADUJE LVL ${reqLevel}`;
+            p.duration > 0 && !waitingForRoomEntry
+              ? `${verb} — DOHRÁT TRACK (${formatClock(p.remaining)})`
+              : `${verb} — VYŽADUJE LVL ${reqLevel}`;
           showToast(devMode ? `${base} | DEV SKIP: [N]` : base, 2.8);
         },
       });
@@ -298,8 +355,7 @@ sliderAudioGain.addEventListener('input', () => {
 devLevelButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     if (!devMode) return;
-    customUserTrack = false;
-    startLevel(parseInt(btn.dataset.level, 10), true);
+    devJumpToLevel(parseInt(btn.dataset.level, 10));
   });
 });
 
@@ -401,9 +457,8 @@ window.addEventListener('keydown', (e) => {
     !e.ctrlKey &&
     !e.metaKey
   ) {
-    customUserTrack = false;
     const next = currentLevel < 3 ? currentLevel + 1 : 1;
-    startLevel(next, true);
+    devJumpToLevel(next);
   }
 });
 
@@ -440,6 +495,35 @@ let fpsAccum = 0;
 let currentFps = 60;
 
 engine.start((dt, elapsed) => {
+  if (typeof audio.checkTrackEnded === 'function') {
+    audio.checkTrackEnded();
+  }
+
+  if (!customUserTrack && progressionStarted) {
+    const room =
+      typeof demo.getPlayerRoom === 'function'
+        ? demo.getPlayerRoom(player.position)
+        : 'hall';
+
+    if (stage === 1 && !roomLockedIn && room === 'sound') {
+      roomLockedIn = true;
+      syncGates({ soundLocked: true, eyesLocked: true, backLocked: true });
+      showToast('BRÁNA SE ZAVŘELA — DOHRÁT TRACK 1!', 3.6);
+    } else if (stage === 2 && waitingForRoomEntry && room === 'eyes') {
+      waitingForRoomEntry = false;
+      roomLockedIn = true;
+      syncGates({ soundLocked: false, eyesLocked: true, backLocked: true });
+      startLevel(2, false, false);
+      showToast('BRÁNA SE ZAVŘELA — TRACK 2: 66 BASS HOUSE!', 3.8);
+    } else if (stage === 3 && waitingForRoomEntry && room === 'back') {
+      waitingForRoomEntry = false;
+      roomLockedIn = true;
+      syncGates({ soundLocked: false, eyesLocked: false, backLocked: true });
+      startLevel(3, false, false);
+      showToast('BRÁNA SE ZAVŘELA — TRACK 3: 94 BRASSY BASS!', 3.8);
+    }
+  }
+
   const origins = demo.soundOrigins ?? [demo.soundOrigin];
   let minDist = Infinity;
   for (const origin of origins) {
@@ -470,16 +554,13 @@ engine.start((dt, elapsed) => {
   // Check nearest interactable prompt
   let activePrompt = '';
   for (const item of demo.interactables) {
-    if (item.requiredLevel && currentLevel >= item.requiredLevel) {
+    if ((item.gateKey || item.requiredLevel) && !isGateClosed(item)) {
       continue;
     }
     if (player.position.distanceTo(item.position) <= item.radius) {
-      if (
-        item.requiredLevel &&
-        currentLevel === item.requiredLevel - 1 &&
-        progress.duration > 0
-      ) {
-        activePrompt = `ZAMČENO — ODEMKNE SE ZA ${formatClock(progress.remaining)}`;
+      if ((item.gateKey || item.requiredLevel) && progress.duration > 0 && !waitingForRoomEntry) {
+        const prefix = roomLockedIn ? 'BRÁNA ZAVŘENA' : 'ZAMČENO';
+        activePrompt = `${prefix} — ODEMKNE SE ZA ${formatClock(progress.remaining)}`;
       } else {
         activePrompt = item.prompt;
       }
@@ -492,10 +573,22 @@ engine.start((dt, elapsed) => {
     hudLevel.textContent = 'LVL 1/3 · KLIKNI PRO START';
   } else if (customUserTrack) {
     hudLevel.textContent = `CUSTOM TRACK · ${audio.trackName}`;
-  } else if (currentLevel < 3) {
-    hudLevel.textContent = `LVL ${currentLevel}/3 · DALŠÍ MÍSTNOST ZA ${formatClock(progress.remaining)}`;
+  } else if (stage >= 4) {
+    hudLevel.textContent = 'FREE ROAM · VŠECHNY MÍSTNOSTI ODEMČENY';
+  } else if (waitingForRoomEntry && stage === 2) {
+    hudLevel.textContent = 'LVL 2 ODEMČEN · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)';
+  } else if (waitingForRoomEntry && stage === 3) {
+    hudLevel.textContent = 'LVL 3 ODEMČEN · VEJDI DO ZADNÍ KOMORY';
+  } else if (roomLockedIn) {
+    hudLevel.textContent = `LVL ${stage}/3 · BRÁNA ZAVŘENA · ZBÝVÁ ${formatClock(progress.remaining)}`;
   } else {
-    hudLevel.textContent = 'LVL 3/3 · VŠECHNY MÍSTNOSTI ODEMČENY';
+    const nextRoomHint =
+      stage === 1
+        ? 'VEJDI DO JBL ROOMU'
+        : stage === 2
+          ? 'VEJDI DO MÍSTNOSTI OČÍ'
+          : 'VEJDI DO ZADNÍ KOMORY';
+    hudLevel.textContent = `LVL ${stage}/3 · ${nextRoomHint} · ZBÝVÁ ${formatClock(progress.remaining)}`;
   }
 
   // Toast timer

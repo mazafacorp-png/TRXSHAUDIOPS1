@@ -18,6 +18,7 @@ export class AudioSystem {
     this.reactivityGain = 1.0;
     this.trackName = 'Žádný track';
     this.onTrackEnded = null;
+    this._endedNotified = false;
     this._prevSub = 0;
     this._prevBass = 0;
     this._prevEnergy = 0;
@@ -65,6 +66,13 @@ export class AudioSystem {
     this.spatialGain.connect(this.masterGain);
     this.masterGain.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
+
+    this.audioEl = new Audio();
+    this.audioEl.crossOrigin = 'anonymous';
+    this.audioEl.preload = 'auto';
+    this.audioEl.onended = () => this._notifyTrackEnded();
+    this.mediaSource = this.ctx.createMediaElementSource(this.audioEl);
+    this.mediaSource.connect(this.rawAnalyser);
   }
 
   /**
@@ -95,21 +103,43 @@ export class AudioSystem {
     this.droneNodes = null;
   }
 
+  _notifyTrackEnded() {
+    if (!this.audioEl || this.audioEl.loop || this._endedNotified) return;
+    this._endedNotified = true;
+    if (this.onTrackEnded) {
+      this.onTrackEnded(this.trackName);
+    }
+  }
+
+  /**
+   * Frame-level safeguard in case a browser misses the media element `ended` event.
+   */
+  checkTrackEnded() {
+    if (!this.audioEl || this.audioEl.loop || !this.hasCustomTrack || this._endedNotified) {
+      return;
+    }
+    const dur = this.audioEl.duration;
+    if (
+      this.audioEl.ended ||
+      (Number.isFinite(dur) && dur > 1.0 && this.audioEl.currentTime >= dur - 0.12)
+    ) {
+      this._notifyTrackEnded();
+    }
+  }
+
+  stopPlayback() {
+    if (this.audioEl) {
+      this.audioEl.pause();
+    }
+    this._endedNotified = true;
+  }
+
   async _loadMediaSrc(src, displayName, isObjectUrl = false, loop = true) {
     this._ensureContext();
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume();
     }
     this._stopDrone();
-
-    if (this.mediaSource) {
-      try {
-        this.mediaSource.disconnect();
-      } catch (_) {
-        // Ignore already-disconnected source
-      }
-      this.mediaSource = null;
-    }
 
     if (this.audioEl) {
       this.audioEl.pause();
@@ -122,17 +152,9 @@ export class AudioSystem {
       this.objectUrl = src;
     }
 
-    this.audioEl = new Audio(src);
+    this._endedNotified = false;
     this.audioEl.loop = loop;
-    this.audioEl.crossOrigin = 'anonymous';
-    this.audioEl.onended = () => {
-      if (this.audioEl && !this.audioEl.loop && this.onTrackEnded) {
-        this.onTrackEnded(this.trackName);
-      }
-    };
-
-    this.mediaSource = this.ctx.createMediaElementSource(this.audioEl);
-    this.mediaSource.connect(this.rawAnalyser);
+    this.audioEl.src = src;
 
     await this.audioEl.play();
     this.hasCustomTrack = true;

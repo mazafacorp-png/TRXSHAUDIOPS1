@@ -25,6 +25,15 @@ export const breathingUniforms = {
   uAudioPunch: { value: 0.0 },
 };
 
+export const danceUniforms = {
+  uDanceTime: { value: 0.0 },
+  uDancePhase: { value: 0.0 },
+  uDanceSub: { value: 0.0 },
+  uDanceBass: { value: 0.0 },
+  uDanceKick: { value: 0.0 },
+  uDanceHigh: { value: 0.0 },
+};
+
 /**
  * Generates a gritty, nearest-neighbor procedural PS1 texture on an offscreen canvas.
  * @param {'concrete'|'tiles'|'rust'|'carpet'|'toxic'|'void'|'organic'} type
@@ -427,4 +436,223 @@ export function createMeltingMaterial(options = {}) {
   mat.customProgramCacheKey = () => 'ps1_melting_v1';
   mat.needsUpdate = true;
   return mat;
+}
+
+/**
+ * Injects procedural beat-synced humanoid dance deformation + PS1 vertex snapping
+ * for static T/A-pose Z-up humanoid models (e.g. kizuna_ai.glb) and attached eye-blood meshes.
+ * Styles: 0 = Trap Bounce/Headbang, 1 = Club Sway/Alt Arm Pump,
+ *         2 = Hypnotic S-Wave/Twitch, 3 = Hard Rave Hands-Up Pump.
+ * @param {THREE.Material} material
+ * @param {number} [styleIndex=0]
+ * @param {number} [phaseOffset=0]
+ */
+export function applyPS1DanceDeform(material, styleIndex = 0, phaseOffset = 0.0) {
+  if (!material) return material;
+  material.userData = material.userData || {};
+  if (material.userData.ps1DanceApplied) {
+    return material;
+  }
+  material.userData.ps1DanceApplied = true;
+  material.userData.ps1SnapApplied = true;
+
+  const uDanceStyle = { value: styleIndex };
+  const uDanceOffset = { value: phaseOffset };
+
+  const prevOnBeforeCompile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevOnBeforeCompile) {
+      prevOnBeforeCompile(shader, renderer);
+    }
+    for (const key of Object.keys(danceUniforms)) {
+      shader.uniforms[key] = danceUniforms[key];
+    }
+    shader.uniforms.uDanceStyle = uDanceStyle;
+    shader.uniforms.uDanceOffset = uDanceOffset;
+
+    if (!shader.vertexShader.includes('uniform float uDanceStyle;')) {
+      shader.vertexShader =
+        `
+        uniform float uDanceTime;
+        uniform float uDancePhase;
+        uniform float uDanceSub;
+        uniform float uDanceBass;
+        uniform float uDanceKick;
+        uniform float uDanceHigh;
+        uniform float uDanceStyle;
+        uniform float uDanceOffset;
+
+        vec2 kizRot(vec2 v, float a) {
+          float c = cos(a);
+          float s = sin(a);
+          return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+        }
+        ` + shader.vertexShader;
+
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        vec3 kp0 = transformed;
+        float kSide = kp0.x >= 0.0 ? 1.0 : -1.0;
+        float kPh = uDancePhase + uDanceOffset;
+        float kT = uDanceTime + uDanceOffset;
+        float kBeat = sin(kPh);
+        float kBeat2 = sin(kPh * 2.0);
+        float kCos = cos(kPh);
+
+        // Anatomical masks in raw Z-up model space (feet=0.03, hips=1.95, shoulders=3.02, eyes=3.64)
+        float kArmSide = smoothstep(0.30, 0.46, abs(kp0.x));
+        float kArmZ = smoothstep(2.05, 2.34, kp0.z) * (1.0 - smoothstep(3.08, 3.30, kp0.z));
+        float kArmY = 1.0 - smoothstep(0.18, 0.28, kp0.y);
+        float kArmMask = kArmSide * kArmZ * kArmY;
+        float kElbowMask = smoothstep(0.68, 0.94, abs(kp0.x)) * kArmMask;
+        float kHeadMask = smoothstep(3.16, 3.38, kp0.z) * (1.0 - kArmMask);
+        float kHairMask = smoothstep(0.14, 0.26, kp0.y) * smoothstep(2.65, 3.15, kp0.z) * (1.0 - kArmMask);
+        float kUpperMask = smoothstep(1.90, 2.65, kp0.z);
+        float kHipMask = smoothstep(0.35, 1.85, kp0.z);
+        float kFootAnchor = smoothstep(0.10, 0.85, kp0.z);
+
+        // Per-style dance parameters (4 completely distinct choreographies)
+        float armDown = 0.75;
+        float armFwd = 0.30;
+        float elbowUp = 0.35;
+        float elbowFwd = 0.35;
+        float headPitch = 0.0;
+        float headRoll = 0.0;
+        float torsoTwist = 0.0;
+        float torsoLean = 0.0;
+        float hipSwayX = 0.0;
+        float bounceZ = 0.0;
+        float waveAmp = 0.0;
+
+        if (uDanceStyle < 0.5) {
+          // STYLE 0 (Main Hall): Heavy Hybrid Trap Bounce & Aggressive Headbang
+          float pump = sin(kPh * 1.5) * (0.22 + uDanceSub * 0.28) + uDanceKick * 0.32;
+          armDown = 0.78 - pump * 0.55;
+          armFwd = 0.44 + uDanceBass * 0.26;
+          elbowUp = -0.68 - uDanceKick * 0.45 - uDanceSub * 0.25;
+          elbowFwd = 0.52;
+          headPitch = 0.14 + uDanceKick * 0.44 + uDanceSub * 0.22 + sin(kPh * 2.0) * 0.10;
+          headRoll = kBeat * 0.08;
+          torsoTwist = kBeat * (0.14 + uDanceBass * 0.18);
+          torsoLean = 0.08 + uDanceKick * 0.16 + uDanceSub * 0.10;
+          hipSwayX = kBeat * (0.06 + uDanceSub * 0.06);
+          bounceZ = -(abs(kBeat) * 0.14 + uDanceSub * 0.18 + uDanceKick * 0.14);
+        } else if (uDanceStyle < 1.5) {
+          // STYLE 1 (JBL Sound Room): Bass House Club Sway & Alternating Rave Arm Pump
+          float alt = sin(kPh * 1.15) * kSide;
+          armDown = 0.32 + alt * (0.62 + uDanceSub * 0.25) - uDanceKick * 0.18;
+          armFwd = 0.28 + cos(kPh * 1.15) * kSide * 0.24;
+          elbowUp = -0.35 - max(0.0, -alt) * 0.48 - uDanceKick * 0.22;
+          elbowFwd = 0.38;
+          headPitch = 0.06 + uDanceKick * 0.22;
+          headRoll = sin(kPh * 1.15) * (0.24 + uDanceBass * 0.16);
+          torsoTwist = cos(kPh * 1.15) * (0.28 + uDanceBass * 0.28);
+          torsoLean = sin(kPh * 2.3) * 0.07;
+          hipSwayX = sin(kPh * 1.15) * (0.16 + uDanceSub * 0.14);
+          bounceZ = -(abs(sin(kPh * 1.15)) * 0.12 + uDanceSub * 0.14);
+        } else if (uDanceStyle < 2.5) {
+          // STYLE 2 (Bleeding Eyes Room): Hypnotic Surreal S-Wave & Creepy Twitch
+          float armRipple = sin(abs(kp0.x) * 3.6 - kPh * 1.8) * (0.34 + uDanceSub * 0.28);
+          armDown = 0.56 + armRipple;
+          armFwd = 0.22 + cos(abs(kp0.x) * 2.8 - kPh * 1.3) * 0.24;
+          elbowUp = sin(kPh * 1.8 + kSide * 1.2) * 0.42;
+          elbowFwd = 0.28;
+          float twitch = sin(kT * 27.0) * uDanceKick * 0.26;
+          headPitch = sin(kPh * 0.7) * 0.16 + uDanceKick * 0.18;
+          headRoll = sin(kPh * 0.55) * 0.34 + twitch;
+          torsoTwist = sin(kPh * 0.8) * (0.22 + uDanceBass * 0.20);
+          torsoLean = cos(kPh * 0.8) * 0.10;
+          hipSwayX = sin(kPh * 0.8) * 0.11;
+          bounceZ = -uDanceSub * 0.12;
+          waveAmp = 0.11 + uDanceSub * 0.13 + uDanceHigh * 0.06;
+        } else {
+          // STYLE 3 (Back Head Chamber): Hard Rave Double-Hand Sky Pump & Energetic Jump
+          float skyPump = abs(sin(kPh * 1.6)) * (0.30 + uDanceSub * 0.32) + uDanceKick * 0.34;
+          armDown = -0.52 - skyPump;
+          armFwd = 0.28 + sin(kPh * 1.6) * kSide * 0.20;
+          elbowUp = 0.22 + uDanceKick * 0.25;
+          elbowFwd = 0.34;
+          headPitch = 0.10 + uDanceKick * 0.36 + sin(kPh * 3.2) * 0.12;
+          headRoll = sin(kPh * 1.6) * 0.18;
+          torsoTwist = sin(kPh * 1.6) * (0.32 + uDanceBass * 0.30);
+          torsoLean = -0.05 + uDanceKick * 0.12;
+          hipSwayX = sin(kPh * 1.6) * (0.12 + uDanceSub * 0.10);
+          bounceZ = abs(sin(kPh * 1.6)) * (0.16 + uDanceSub * 0.22 + uDanceKick * 0.14);
+        }
+
+        vec3 kPos = kp0;
+
+        // 1. Elbow bend (forearm around elbow pivot)
+        if (kElbowMask > 0.001) {
+          vec3 ePiv = vec3(kSide * 0.78, 0.0, 2.74);
+          vec3 kRel = kPos - ePiv;
+          kRel.xz = kizRot(kRel.xz, -kSide * elbowUp * kElbowMask);
+          kRel.xy = kizRot(kRel.xy, -kSide * elbowFwd * kElbowMask);
+          kPos = ePiv + kRel;
+        }
+
+        // 2. Shoulder rotation (kills T-pose and pumps arms to the beat)
+        if (kArmMask > 0.001) {
+          vec3 sPiv = vec3(kSide * 0.32, 0.0, 3.00);
+          vec3 kRel = kPos - sPiv;
+          kRel.xz = kizRot(kRel.xz, -kSide * armDown * kArmMask);
+          kRel.xy = kizRot(kRel.xy, -kSide * armFwd * kArmMask);
+          kPos = sPiv + kRel;
+        }
+
+        // 3. Head bob, nod & tilt around neck pivot (also moves eye-blood meshes identically!)
+        if (kHeadMask > 0.001) {
+          vec3 nPiv = vec3(0.0, 0.0, 3.22);
+          vec3 kRel = kPos - nPiv;
+          kRel.yz = kizRot(kRel.yz, headPitch * kHeadMask);
+          kRel.xz = kizRot(kRel.xz, headRoll * kHeadMask);
+          kPos = nPiv + kRel;
+        }
+
+        // 4. Flowing hair whip behind the beat
+        if (kHairMask > 0.001) {
+          kPos.x += sin(kPh * 1.5 - kp0.z * 2.0) * (0.06 + uDanceBass * 0.08) * kHairMask;
+          kPos.y += (0.04 + uDanceSub * 0.09 + uDanceKick * 0.06) * kHairMask;
+        }
+
+        // 5. Torso twist & forward/back groove lean around waist
+        if (kUpperMask > 0.001) {
+          vec3 wPiv = vec3(0.0, 0.0, 2.15);
+          vec3 kRel = kPos - wPiv;
+          kRel.xy = kizRot(kRel.xy, torsoTwist * kUpperMask);
+          kRel.yz = kizRot(kRel.yz, torsoLean * kUpperMask);
+          kPos = wPiv + kRel;
+        }
+
+        // 6. Surreal full-body S-wave (Style 2)
+        if (waveAmp > 0.001) {
+          kPos.x += sin(kp0.z * 2.1 - kPh * 1.4) * waveAmp * kFootAnchor;
+          kPos.y += cos(kp0.z * 1.8 - kPh * 1.2) * waveAmp * 0.55 * kFootAnchor;
+        }
+
+        // 7. Hip sway & beat bounce (feet anchored to ground!)
+        kPos.x += hipSwayX * kHipMask;
+        kPos.z += bounceZ * kFootAnchor;
+        // Slight knee-forward flex when dropping down on bounce
+        float kneeMask = sin(clamp(kp0.z / 2.0, 0.0, 1.0) * 3.14159265);
+        kPos.y -= max(0.0, -bounceZ) * 0.65 * kneeMask;
+
+        transformed = kPos;
+        `
+      );
+    }
+
+    injectPS1VertexSnap(shader);
+  };
+
+  const prevCacheKey =
+    typeof material.customProgramCacheKey === 'function'
+      ? material.customProgramCacheKey.bind(material)
+      : null;
+  material.customProgramCacheKey = () =>
+    `${prevCacheKey ? `${prevCacheKey()}_` : ''}ps1_dance_v1`;
+  material.needsUpdate = true;
+  return material;
 }
