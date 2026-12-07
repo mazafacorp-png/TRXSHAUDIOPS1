@@ -122,17 +122,17 @@ export class Player {
     if (shake > 0.001) {
       sRight =
         (Math.sin(elapsed * 47.0) * 0.6 + Math.cos(elapsed * 83.0) * 0.4) *
-        0.055 *
+        0.085 *
         shake;
       sUp =
         (Math.cos(elapsed * 53.0) * 0.6 + Math.sin(elapsed * 97.0) * 0.4) *
-        0.055 *
+        0.085 *
         shake;
-      sPitch = Math.sin(elapsed * 61.0) * 0.022 * shake;
-      sYaw = Math.cos(elapsed * 57.0) * 0.018 * shake;
+      sPitch = Math.sin(elapsed * 61.0) * 0.032 * shake;
+      sYaw = Math.cos(elapsed * 57.0) * 0.026 * shake;
       sRoll =
         (Math.sin(elapsed * 41.0) * 0.7 + Math.cos(elapsed * 71.0) * 0.3) *
-        0.035 *
+        0.052 *
         shake;
     }
 

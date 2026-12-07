@@ -528,58 +528,58 @@ export function applyPS1DanceDeform(material, styleIndex = 0, phaseOffset = 0.0)
 
         if (uDanceStyle < 0.5) {
           // STYLE 0 (Main Hall): Heavy Hybrid Trap Bounce & Aggressive Headbang
-          float pump = sin(kPh * 1.5) * (0.22 + uDanceSub * 0.28) + uDanceKick * 0.32;
-          armDown = 0.78 - pump * 0.55;
-          armFwd = 0.44 + uDanceBass * 0.26;
-          elbowUp = -0.68 - uDanceKick * 0.45 - uDanceSub * 0.25;
-          elbowFwd = 0.52;
-          headPitch = 0.14 + uDanceKick * 0.44 + uDanceSub * 0.22 + sin(kPh * 2.0) * 0.10;
-          headRoll = kBeat * 0.08;
-          torsoTwist = kBeat * (0.14 + uDanceBass * 0.18);
-          torsoLean = 0.08 + uDanceKick * 0.16 + uDanceSub * 0.10;
-          hipSwayX = kBeat * (0.06 + uDanceSub * 0.06);
-          bounceZ = -(abs(kBeat) * 0.14 + uDanceSub * 0.18 + uDanceKick * 0.14);
+          float pump = sin(kPh * 1.5) * (0.28 + uDanceSub * 0.36) + uDanceKick * 0.42;
+          armDown = 0.76 - pump * 0.65;
+          armFwd = 0.46 + uDanceBass * 0.34;
+          elbowUp = -0.68 - uDanceKick * 0.58 - uDanceSub * 0.34;
+          elbowFwd = 0.54;
+          headPitch = 0.16 + uDanceKick * 0.56 + uDanceSub * 0.30 + sin(kPh * 2.0) * 0.14;
+          headRoll = kBeat * 0.11;
+          torsoTwist = kBeat * (0.18 + uDanceBass * 0.24);
+          torsoLean = 0.09 + uDanceKick * 0.20 + uDanceSub * 0.14;
+          hipSwayX = kBeat * (0.09 + uDanceSub * 0.09);
+          bounceZ = -(abs(kBeat) * 0.18 + uDanceSub * 0.24 + uDanceKick * 0.18);
         } else if (uDanceStyle < 1.5) {
           // STYLE 1 (JBL Sound Room): Bass House Club Sway & Alternating Rave Arm Pump
           float alt = sin(kPh * 1.15) * kSide;
-          armDown = 0.32 + alt * (0.62 + uDanceSub * 0.25) - uDanceKick * 0.18;
-          armFwd = 0.28 + cos(kPh * 1.15) * kSide * 0.24;
-          elbowUp = -0.35 - max(0.0, -alt) * 0.48 - uDanceKick * 0.22;
-          elbowFwd = 0.38;
-          headPitch = 0.06 + uDanceKick * 0.22;
-          headRoll = sin(kPh * 1.15) * (0.24 + uDanceBass * 0.16);
-          torsoTwist = cos(kPh * 1.15) * (0.28 + uDanceBass * 0.28);
-          torsoLean = sin(kPh * 2.3) * 0.07;
-          hipSwayX = sin(kPh * 1.15) * (0.16 + uDanceSub * 0.14);
-          bounceZ = -(abs(sin(kPh * 1.15)) * 0.12 + uDanceSub * 0.14);
+          armDown = 0.32 + alt * (0.72 + uDanceSub * 0.34) - uDanceKick * 0.24;
+          armFwd = 0.28 + cos(kPh * 1.15) * kSide * 0.30;
+          elbowUp = -0.36 - max(0.0, -alt) * 0.58 - uDanceKick * 0.30;
+          elbowFwd = 0.42;
+          headPitch = 0.07 + uDanceKick * 0.28;
+          headRoll = sin(kPh * 1.15) * (0.30 + uDanceBass * 0.22);
+          torsoTwist = cos(kPh * 1.15) * (0.34 + uDanceBass * 0.34);
+          torsoLean = sin(kPh * 2.3) * 0.10;
+          hipSwayX = sin(kPh * 1.15) * (0.20 + uDanceSub * 0.18);
+          bounceZ = -(abs(sin(kPh * 1.15)) * 0.16 + uDanceSub * 0.19);
         } else if (uDanceStyle < 2.5) {
           // STYLE 2 (Bleeding Eyes Room): Hypnotic Surreal S-Wave & Creepy Twitch
-          float armRipple = sin(abs(kp0.x) * 3.6 - kPh * 1.8) * (0.34 + uDanceSub * 0.28);
-          armDown = 0.56 + armRipple;
-          armFwd = 0.22 + cos(abs(kp0.x) * 2.8 - kPh * 1.3) * 0.24;
-          elbowUp = sin(kPh * 1.8 + kSide * 1.2) * 0.42;
-          elbowFwd = 0.28;
-          float twitch = sin(kT * 27.0) * uDanceKick * 0.26;
-          headPitch = sin(kPh * 0.7) * 0.16 + uDanceKick * 0.18;
-          headRoll = sin(kPh * 0.55) * 0.34 + twitch;
-          torsoTwist = sin(kPh * 0.8) * (0.22 + uDanceBass * 0.20);
-          torsoLean = cos(kPh * 0.8) * 0.10;
-          hipSwayX = sin(kPh * 0.8) * 0.11;
-          bounceZ = -uDanceSub * 0.12;
-          waveAmp = 0.11 + uDanceSub * 0.13 + uDanceHigh * 0.06;
+          float armRipple = sin(abs(kp0.x) * 3.6 - kPh * 1.8) * (0.42 + uDanceSub * 0.36);
+          armDown = 0.54 + armRipple;
+          armFwd = 0.24 + cos(abs(kp0.x) * 2.8 - kPh * 1.3) * 0.30;
+          elbowUp = sin(kPh * 1.8 + kSide * 1.2) * 0.52;
+          elbowFwd = 0.32;
+          float twitch = sin(kT * 27.0) * uDanceKick * 0.34;
+          headPitch = sin(kPh * 0.7) * 0.20 + uDanceKick * 0.24;
+          headRoll = sin(kPh * 0.55) * 0.42 + twitch;
+          torsoTwist = sin(kPh * 0.8) * (0.28 + uDanceBass * 0.26);
+          torsoLean = cos(kPh * 0.8) * 0.13;
+          hipSwayX = sin(kPh * 0.8) * 0.15;
+          bounceZ = -uDanceSub * 0.16;
+          waveAmp = 0.14 + uDanceSub * 0.18 + uDanceHigh * 0.08;
         } else {
           // STYLE 3 (Back Head Chamber): Hard Rave Double-Hand Sky Pump & Energetic Jump
-          float skyPump = abs(sin(kPh * 1.6)) * (0.30 + uDanceSub * 0.32) + uDanceKick * 0.34;
-          armDown = -0.52 - skyPump;
-          armFwd = 0.28 + sin(kPh * 1.6) * kSide * 0.20;
-          elbowUp = 0.22 + uDanceKick * 0.25;
-          elbowFwd = 0.34;
-          headPitch = 0.10 + uDanceKick * 0.36 + sin(kPh * 3.2) * 0.12;
-          headRoll = sin(kPh * 1.6) * 0.18;
-          torsoTwist = sin(kPh * 1.6) * (0.32 + uDanceBass * 0.30);
-          torsoLean = -0.05 + uDanceKick * 0.12;
-          hipSwayX = sin(kPh * 1.6) * (0.12 + uDanceSub * 0.10);
-          bounceZ = abs(sin(kPh * 1.6)) * (0.16 + uDanceSub * 0.22 + uDanceKick * 0.14);
+          float skyPump = abs(sin(kPh * 1.6)) * (0.38 + uDanceSub * 0.40) + uDanceKick * 0.44;
+          armDown = -0.54 - skyPump;
+          armFwd = 0.30 + sin(kPh * 1.6) * kSide * 0.26;
+          elbowUp = 0.24 + uDanceKick * 0.32;
+          elbowFwd = 0.38;
+          headPitch = 0.12 + uDanceKick * 0.46 + sin(kPh * 3.2) * 0.15;
+          headRoll = sin(kPh * 1.6) * 0.22;
+          torsoTwist = sin(kPh * 1.6) * (0.38 + uDanceBass * 0.36);
+          torsoLean = -0.06 + uDanceKick * 0.16;
+          hipSwayX = sin(kPh * 1.6) * (0.16 + uDanceSub * 0.14);
+          bounceZ = abs(sin(kPh * 1.6)) * (0.20 + uDanceSub * 0.28 + uDanceKick * 0.18);
         }
 
         vec3 kPos = kp0;
