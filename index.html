@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>TRXSH PS1 ENGINE</title>
   <script type="importmap">
     {
@@ -25,6 +25,8 @@
     * {
       box-sizing: border-box;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     html, body {
@@ -33,6 +35,8 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       background: var(--bg);
       color: var(--white);
       font-family: "Consolas", "Courier New", monospace;
@@ -41,7 +45,8 @@
     #viewport {
       display: block;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
+      touch-action: none;
       image-rendering: pixelated;
       cursor: crosshair;
     }
@@ -172,12 +177,13 @@
       position: fixed;
       top: 0;
       right: -320px;
-      width: 310px;
-      height: 100vh;
+      width: min(310px, 88vw);
+      height: 100dvh;
       background: var(--panel-bg);
       border-left: 2px solid var(--purple);
       padding: 16px;
       overflow-y: auto;
+      touch-action: pan-y;
       z-index: 15;
       transition: right 0.16s ease-out;
     }
@@ -287,6 +293,269 @@
     body.dev-mode .dev-only {
       display: block !important;
     }
+
+    .mobile-hint {
+      display: none;
+      color: var(--green) !important;
+      font-size: 12px !important;
+    }
+
+    body.mobile-mode .mobile-hint {
+      display: block;
+    }
+
+    body.mobile-mode .desktop-hint {
+      display: none;
+    }
+
+    #mobile-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 16;
+    }
+
+    body.mobile-mode.touch-playing #mobile-controls {
+      display: block;
+    }
+
+    #look-zone {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 54vw;
+      height: 100%;
+      pointer-events: auto;
+      touch-action: none;
+      z-index: 4;
+    }
+
+    #joy-zone {
+      position: fixed;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: max(18px, env(safe-area-inset-left));
+      width: 136px;
+      height: 136px;
+      pointer-events: auto;
+      touch-action: none;
+      z-index: 7;
+    }
+
+    #joy-base {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: rgba(10, 4, 18, 0.56);
+      border: 2px solid rgba(155, 0, 255, 0.72);
+      box-shadow: inset 0 0 14px rgba(57, 255, 20, 0.18);
+      position: relative;
+    }
+
+    #joy-knob {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(57, 255, 20, 0.38);
+      border: 2px solid var(--green);
+      box-shadow: 0 0 10px rgba(57, 255, 20, 0.55);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    #mobile-actions {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      right: max(16px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+      z-index: 7;
+    }
+
+    .touch-btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .touch-btn {
+      min-width: 64px;
+      height: 52px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: rgba(10, 4, 18, 0.72);
+      color: var(--white);
+      border: 2px solid var(--purple);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .touch-btn.primary {
+      border-color: var(--green);
+      color: var(--green);
+      min-width: 78px;
+      height: 58px;
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      background: var(--green);
+      color: #000;
+      border-color: var(--green);
+    }
+
+    #btn-mobile-panel {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      min-width: 62px;
+      height: 36px;
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    body.mobile-mode.dev-mode #btn-mobile-panel.dev-only {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body.mobile-mode #hud-level {
+      top: max(10px, env(safe-area-inset-top));
+      bottom: auto;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 156px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11px;
+      border-left: none;
+      border-bottom: 2px solid var(--green);
+    }
+
+    body.mobile-mode #hud-toast {
+      top: max(76px, calc(env(safe-area-inset-top) + 66px));
+      max-width: 90vw;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    body.mobile-mode #hud-prompt {
+      bottom: 184px;
+      font-size: 12px;
+      max-width: 88vw;
+      text-align: center;
+    }
+
+    #hud-hype {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      min-width: 196px;
+      background: rgba(6, 2, 12, 0.78);
+      border: 1px solid var(--purple);
+      border-right: 3px solid var(--green);
+      padding: 7px 10px;
+      pointer-events: none;
+      z-index: 6;
+      transition: transform 0.1s ease;
+    }
+
+    #hud-hype.pop {
+      transform: scale(1.06);
+    }
+
+    .hype-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--green);
+      letter-spacing: 1px;
+    }
+
+    #hype-combo {
+      color: var(--purple);
+      text-shadow: 0 0 6px var(--purple);
+    }
+
+    #hype-combo.hot {
+      color: var(--green);
+      text-shadow: 0 0 8px var(--green);
+    }
+
+    .hype-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 4px 0;
+      overflow: hidden;
+    }
+
+    #hype-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--purple), var(--green));
+    }
+
+    .hype-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    #hype-event {
+      font-size: 11px;
+      color: var(--green);
+      min-height: 14px;
+      margin-top: 2px;
+      text-align: right;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #hype-event.show {
+      opacity: 1;
+    }
+
+    body.mobile-mode #hud-hype {
+      top: max(52px, calc(env(safe-area-inset-top) + 42px));
+      right: max(10px, env(safe-area-inset-right));
+      min-width: 152px;
+      padding: 5px 8px;
+    }
+
+    body.mobile-mode .hype-top {
+      font-size: 11px;
+    }
+
+    body.mobile-mode #hud-debug {
+      top: max(42px, calc(env(safe-area-inset-top) + 32px));
+      font-size: 10px;
+      max-width: 85vw;
+    }
+
+    @media (max-width: 900px) {
+      #start-overlay h1 {
+        font-size: 20px;
+      }
+      #start-overlay p {
+        font-size: 12px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -296,14 +565,47 @@
   <div id="hud-prompt"></div>
   <div id="hud-toast"></div>
   <div id="hud-level">LVL 1/7 · KLIKNI PRO START</div>
+  <div id="hud-hype">
+    <div class="hype-top">
+      <span id="hype-level-score">HYPE LVL 1: 0</span>
+      <span id="hype-combo">x1</span>
+    </div>
+    <div class="hype-bar"><div id="hype-bar-fill"></div></div>
+    <div class="hype-sub">
+      <span id="hype-total">CELKEM: 0</span>
+      <span id="hype-best">BEST: 0</span>
+    </div>
+    <div id="hype-event"></div>
+  </div>
 
   <div id="start-overlay">
     <h1>TRXSH PS1 ENGINE</h1>
-    <p>KLIKNI PRO START</p>
-    <p>WASD pohyb · Myš rozhlížení · Shift sprint · Space skok</p>
-    <p>F baterka · E interakce · Tracky odemykají místnosti</p>
-    <p class="dev-only">TAB nastavení &amp; import (.glb / audio) [DEV MODE]</p>
-    <div class="hint">[ KLIKNI KAMKOLIV ]</div>
+    <p>KLIKNI / KLEPNI PRO START</p>
+    <p class="desktop-hint">WASD pohyb · Myš rozhlížení · Shift sprint · Space skok</p>
+    <p class="desktop-hint">F baterka · E interakce · Tracky odemykají místnosti</p>
+    <p class="mobile-hint">DOTYK: Levý palec pohyb (okraj = sprint) · Pravý palec rozhlížení</p>
+    <p class="mobile-hint">Tlačítka SKOK / AKCE / SVĚTLO · Tracky odemykají místnosti</p>
+    <p class="dev-only">TAB / MENU nastavení &amp; import (.glb / audio) [DEV MODE]</p>
+    <div class="hint">[ KLIKNI / KLEPNI KAMKOLIV ]</div>
+  </div>
+
+  <div id="mobile-controls">
+    <div id="look-zone"></div>
+    <div id="joy-zone">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+    <div id="mobile-actions">
+      <div class="touch-btn-row">
+        <button type="button" id="btn-flash" class="touch-btn">SVĚTLO</button>
+        <button type="button" id="btn-interact" class="touch-btn">AKCE</button>
+      </div>
+      <div class="touch-btn-row">
+        <button type="button" id="btn-jump" class="touch-btn primary">SKOK</button>
+      </div>
+    </div>
+    <button type="button" id="btn-mobile-panel" class="touch-btn dev-only">MENU</button>
   </div>
 
   <aside id="settings-panel" class="dev-only">
@@ -381,7 +683,7 @@
         <button type="button" data-level="3">L3</button>
         <button type="button" data-level="4">L4</button>
         <button type="button" data-level="5">L5</button>
-        <button type="button" data-level="6">SPIT</button>
+        <button type="button" data-level="6">283</button>
         <button type="button" data-level="7">ZIMA</button>
       </div>
     </div>
@@ -402,9 +704,9 @@
     <div class="control-group">
       <div class="control-label">
         <span>Hloubka dechu</span>
-        <span class="val" id="val-breath-depth">1.55</span>
+        <span class="val" id="val-breath-depth">1.00</span>
       </div>
-      <input id="slider-breath-depth" type="range" min="0" max="2.5" step="0.05" value="1.55" />
+      <input id="slider-breath-depth" type="range" min="0" max="2.5" step="0.05" value="1.00" />
     </div>
 
     <div class="control-group">
@@ -426,17 +728,17 @@
     <div class="control-group">
       <div class="control-label">
         <span>FOV Puls (Zorné pole)</span>
-        <span class="val" id="val-breath-fov">1.35</span>
+        <span class="val" id="val-breath-fov">0.90</span>
       </div>
-      <input id="slider-breath-fov" type="range" min="0" max="2.5" step="0.05" value="1.35" />
+      <input id="slider-breath-fov" type="range" min="0" max="2.5" step="0.05" value="0.90" />
     </div>
 
     <div class="control-group">
       <div class="control-label">
         <span>Bass Shake (Otřes)</span>
-        <span class="val" id="val-breath-shake">1.65</span>
+        <span class="val" id="val-breath-shake">0.50</span>
       </div>
-      <input id="slider-breath-shake" type="range" min="0" max="2.5" step="0.05" value="1.65" />
+      <input id="slider-breath-shake" type="range" min="0" max="2.5" step="0.05" value="0.50" />
     </div>
 
     <div class="control-group">

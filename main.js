@@ -13,6 +13,20 @@ const hudDebug = document.getElementById('hud-debug');
 const hudPrompt = document.getElementById('hud-prompt');
 const hudToast = document.getElementById('hud-toast');
 const hudLevel = document.getElementById('hud-level');
+const hudHype = document.getElementById('hud-hype');
+const hypeLevelScoreEl = document.getElementById('hype-level-score');
+const hypeComboEl = document.getElementById('hype-combo');
+const hypeBarFill = document.getElementById('hype-bar-fill');
+const hypeTotalEl = document.getElementById('hype-total');
+const hypeBestEl = document.getElementById('hype-best');
+const hypeEventEl = document.getElementById('hype-event');
+const joyZone = document.getElementById('joy-zone');
+const joyKnob = document.getElementById('joy-knob');
+const lookZone = document.getElementById('look-zone');
+const btnJump = document.getElementById('btn-jump');
+const btnInteract = document.getElementById('btn-interact');
+const btnFlash = document.getElementById('btn-flash');
+const btnMobilePanel = document.getElementById('btn-mobile-panel');
 
 // Panel controls
 const resButtons = document.querySelectorAll('[data-res]');
@@ -57,12 +71,69 @@ const breathConfig = {
 let baseJitter = parseFloat(sliderJitter.value);
 engine.setPostParam('jitter', baseJitter);
 let panelOpen = false;
-let devMode = new URLSearchParams(window.location.search).has('dev');
+const urlParams = new URLSearchParams(window.location.search);
+let devMode = urlParams.has('dev');
+const forceMobile = urlParams.get('mobile') === '1';
 let toastTimer = 0;
 let currentLevel = 1;
 let stage = 1;
 let roomLockedIn = false;
 let waitingForRoomEntry = false;
+
+// Arcade HYPE Score & Combo System (per level + total + best)
+const levelScores = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+let totalHypeScore = 0;
+let bestHypeScore = parseInt(localStorage.getItem('trxsh_hype_best') || '0', 10) || 0;
+let hypeComboTimer = 0;
+let hypeStreak = 0;
+let hypeMultiplier = 1;
+let hypeFract = 0;
+let hypeEventTimer = 0;
+let hypePopTimer = 0;
+let prevPlayerYaw = player.yaw;
+let prevPlayerPitch = player.pitch;
+let prevOnGround = true;
+let spinAccum = 0;
+
+function computeMultiplier(streak) {
+  if (streak >= 1400) return 8;
+  if (streak >= 850) return 6;
+  if (streak >= 450) return 4;
+  if (streak >= 220) return 3;
+  if (streak >= 90) return 2;
+  return 1;
+}
+
+function addHypePoints(rawPoints, eventLabel = null) {
+  if (rawPoints <= 0) return;
+  hypeComboTimer = 3.2;
+  hypeStreak += rawPoints;
+  hypeMultiplier = computeMultiplier(hypeStreak);
+  hypeFract += rawPoints * hypeMultiplier;
+
+  const whole = Math.floor(hypeFract);
+  if (whole > 0) {
+    hypeFract -= whole;
+    const lvlKey = Math.max(1, Math.min(7, stage));
+    levelScores[lvlKey] = (levelScores[lvlKey] || 0) + whole;
+    totalHypeScore += whole;
+    if (totalHypeScore > bestHypeScore) {
+      bestHypeScore = totalHypeScore;
+      try {
+        localStorage.setItem('trxsh_hype_best', String(bestHypeScore));
+      } catch {}
+    }
+  }
+
+  if (eventLabel && hypeEventEl) {
+    const shownPts = Math.max(whole, Math.round(rawPoints * hypeMultiplier));
+    hypeEventEl.textContent = `+${shownPts} ${eventLabel}`;
+    hypeEventEl.classList.add('show');
+    hypeEventTimer = 1.4;
+    hypePopTimer = 0.14;
+    if (hudHype) hudHype.classList.add('pop');
+  }
+}
 let gateState = {
   soundLocked: false,
   eyesLocked: true,
@@ -107,9 +178,9 @@ const LEVEL_TRACKS = [
   },
   {
     level: 6,
-    url: './assets/audio/level6_spitfire.mp3',
-    name: 'LVL 6 · SPITFIRE [808 ABYSS]',
-    unlockMsg: 'LVL 6/7: SPITFIRE [808 CREEPY ABYSS]!',
+    url: './assets/audio/level6_riddim_283.mp3',
+    name: 'LVL 6 · 283 RIDDIM [808 ABYSS]',
+    unlockMsg: 'LVL 6/7: 283 RIDDIM [808 CREEPY ABYSS]!',
   },
   {
     level: 7,
@@ -223,7 +294,7 @@ function devJumpToLevel(lvl) {
     });
     teleportToSpitfire();
     startLevel(6, false, false);
-    showToast('LVL 6/7 · SPITFIRE [808 CREEPY ABYSS]!', 4.5);
+    showToast('LVL 6/7 · 283 RIDDIM [808 CREEPY ABYSS]!', 4.5);
     return;
   }
 
@@ -258,30 +329,32 @@ function devJumpToLevel(lvl) {
 
 audio.onTrackEnded = () => {
   if (customUserTrack) return;
+  const doneScore = levelScores[stage] || 0;
+  spinAccum = 0;
   if (stage === 1) {
     stage = 2;
     roomLockedIn = false;
     waitingForRoomEntry = true;
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: true, ophanimLocked: true, baileLocked: true });
-    showToast('TRACK 1 DOHRÁN · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)!', 4.5);
+    showToast(`LVL 1 HYPE: ${doneScore} · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)!`, 4.8);
   } else if (stage === 2) {
     stage = 3;
     roomLockedIn = false;
     waitingForRoomEntry = true;
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: true, baileLocked: true });
-    showToast('TRACK 2 DOHRÁN · VEJDI DO ZADNÍ KOMORY S HLAVOU!', 4.5);
+    showToast(`LVL 2 HYPE: ${doneScore} · VEJDI DO ZADNÍ KOMORY S HLAVOU!`, 4.8);
   } else if (stage === 3) {
     stage = 4;
     roomLockedIn = false;
     waitingForRoomEntry = true;
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: true });
-    showToast('TRACK 3 DOHRÁN · VEJDI VLEVO DO OPHANIM KRYPTY!', 4.5);
+    showToast(`LVL 3 HYPE: ${doneScore} · VEJDI VLEVO DO OPHANIM KRYPTY!`, 4.8);
   } else if (stage === 4) {
     stage = 5;
     roomLockedIn = false;
     waitingForRoomEntry = true;
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
-    showToast('TRACK 4 DOHRÁN · VEJDI VPRAVO DO BAILE CASH VAULTU!', 4.5);
+    showToast(`LVL 4 HYPE: ${doneScore} · VEJDI VPRAVO DO BAILE CASH VAULTU!`, 4.8);
   } else if (stage === 5) {
     stage = 6;
     roomLockedIn = false;
@@ -289,7 +362,7 @@ audio.onTrackEnded = () => {
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
     teleportToSpitfire();
     startLevel(6, false, false);
-    showToast('LVL 6/7 · SPITFIRE [808 CREEPY ABYSS]!', 5.0);
+    showToast(`LVL 5 HYPE: ${doneScore} · 283 RIDDIM [808 CREEPY ABYSS]!`, 5.0);
   } else if (stage === 6) {
     stage = 7;
     roomLockedIn = false;
@@ -297,7 +370,7 @@ audio.onTrackEnded = () => {
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
     teleportToWinter();
     startLevel(7, false, true);
-    showToast('FINÁLE LVL 7/7 · UP UP UP V ZIMNÍM LESE!', 5.5);
+    showToast(`LVL 6 HYPE: ${doneScore} · FINÁLE UP UP UP V ZIMNÍM LESE!`, 5.5);
   }
 };
 
@@ -331,6 +404,9 @@ function setPanelOpen(open) {
   settingsPanel.classList.toggle('open', open);
   if (open && input.isLocked) {
     input.exitPointerLock();
+  }
+  if (typeof isMobileMode !== 'undefined' && isMobileMode && document.body.classList.contains('touch-playing')) {
+    input.setTouchActive(!open);
   }
 }
 
@@ -415,23 +491,153 @@ const input = new Input(canvas, {
     setPanelOpen(!panelOpen);
   },
   onPointerLockChange: (locked) => {
+    if (isMobileMode) return;
     startOverlay.classList.toggle('hidden', locked || panelOpen);
   },
 });
 
-// Clicking overlay or canvas enters pointer lock + starts audio
+const isMobileMode = input.isTouchDevice || forceMobile;
+if (isMobileMode) {
+  document.body.classList.add('mobile-mode');
+}
+
+// Clicking overlay or canvas enters pointer lock (desktop) or touch controls (mobile)
 startOverlay.addEventListener('click', async () => {
   await ensureProgressionAudio();
   setPanelOpen(false);
-  input.requestPointerLock();
+  if (isMobileMode) {
+    startOverlay.classList.add('hidden');
+    document.body.classList.add('touch-playing');
+    input.setTouchActive(true);
+  } else {
+    input.requestPointerLock();
+  }
 });
 
 canvas.addEventListener('click', async () => {
-  if (!panelOpen && !input.isLocked) {
+  if (!isMobileMode && !panelOpen && !input.isLocked) {
     await ensureProgressionAudio();
     input.requestPointerLock();
   }
 });
+
+// Mobile dual-thumb multitouch controls (Pointer Events for phone + ?mobile=1 testing)
+if (joyZone && joyKnob) {
+  let joyPointerId = null;
+  const maxRadius = 46;
+
+  const updateJoyFromPoint = (clientX, clientY) => {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxRadius) {
+      const s = maxRadius / dist;
+      dx *= s;
+      dy *= s;
+    }
+    const mag = Math.min(1, dist / maxRadius);
+    joyKnob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+    input.setTouchMove(dx / maxRadius, -dy / maxRadius, mag > 0.85);
+  };
+
+  const resetJoy = (pointerId) => {
+    if (joyPointerId !== pointerId) return;
+    joyPointerId = null;
+    joyKnob.style.transform = 'translate(-50%, -50%)';
+    input.setTouchMove(0, 0, false);
+  };
+
+  joyZone.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    try {
+      joyZone.setPointerCapture(e.pointerId);
+    } catch {}
+    updateJoyFromPoint(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener('pointermove', (e) => {
+    if (joyPointerId !== e.pointerId) return;
+    e.preventDefault();
+    updateJoyFromPoint(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener('pointerup', (e) => resetJoy(e.pointerId));
+  joyZone.addEventListener('pointercancel', (e) => resetJoy(e.pointerId));
+  joyZone.addEventListener('lostpointercapture', (e) => resetJoy(e.pointerId));
+}
+
+if (lookZone) {
+  let lookPointerId = null;
+  let lastLookX = 0;
+  let lastLookY = 0;
+
+  lookZone.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (lookPointerId !== null) return;
+    lookPointerId = e.pointerId;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    try {
+      lookZone.setPointerCapture(e.pointerId);
+    } catch {}
+  });
+  lookZone.addEventListener('pointermove', (e) => {
+    if (lookPointerId !== e.pointerId) return;
+    e.preventDefault();
+    const dx = (e.clientX - lastLookX) * 2.2;
+    const dy = (e.clientY - lastLookY) * 2.2;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    input.addLookDelta(dx, dy);
+  });
+  const endLook = (e) => {
+    if (lookPointerId === e.pointerId) lookPointerId = null;
+  };
+  lookZone.addEventListener('pointerup', endLook);
+  lookZone.addEventListener('pointercancel', endLook);
+  lookZone.addEventListener('lostpointercapture', endLook);
+}
+
+if (btnJump) {
+  const releaseJump = () => {
+    btnJump.classList.remove('pressed');
+    input.setTouchJump(false);
+  };
+  btnJump.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    btnJump.classList.add('pressed');
+    input.setTouchJump(true);
+  });
+  btnJump.addEventListener('pointerup', releaseJump);
+  btnJump.addEventListener('pointercancel', releaseJump);
+  btnJump.addEventListener('pointerleave', releaseJump);
+}
+
+if (btnInteract) {
+  btnInteract.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    tryInteract();
+  });
+}
+
+if (btnFlash) {
+  btnFlash.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    player.toggleFlashlight();
+    showToast(player.flashlightOn ? 'BATERKA: ON' : 'BATERKA: OFF', 1.2);
+  });
+}
+
+if (btnMobilePanel) {
+  btnMobilePanel.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!devMode) return;
+    setPanelOpen(!panelOpen);
+  });
+}
 
 // Resolution buttons (240p / 360p / 480p)
 resButtons.forEach((btn) => {
@@ -688,6 +894,79 @@ engine.start((dt, elapsed) => {
   );
   player.update(dt, elapsed, input, demo.colliders, cameraFx);
 
+  // Per-level HYPE Score & Combo tracking (move, sprint, jump/beat-jump, 360 spin, headbang)
+  let earnedThisFrame = false;
+  if (progressionStarted && input.isActive) {
+    const horizSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+    const yawDelta = Math.abs(player.yaw - prevPlayerYaw);
+    const pitchDelta = Math.abs(player.pitch - prevPlayerPitch);
+    const isSprinting = input.isDown('ShiftLeft') || input.touchSprint;
+    const bassBoost = bands.sub > 0.35 || bands.energy > 0.35 ? 1.5 : 1.0;
+
+    if (horizSpeed > 0.5) {
+      addHypePoints(horizSpeed * (isSprinting ? 4.8 : 2.6) * bassBoost * dt);
+      earnedThisFrame = true;
+    }
+
+    if (prevOnGround && !player.onGround && player.velocity.y > 0.5) {
+      if (bands.sub > 0.35 || bands.bass > 0.42) {
+        addHypePoints(70, 'BEAT JUMP!');
+      } else {
+        addHypePoints(35, 'JUMP!');
+      }
+      earnedThisFrame = true;
+    }
+
+    if (yawDelta > 0.015) {
+      spinAccum += yawDelta;
+      addHypePoints(Math.min(0.6, yawDelta) * 28 * bassBoost);
+      if (spinAccum >= Math.PI * 1.85) {
+        spinAccum = 0;
+        addHypePoints(120, '360° SPIN!');
+      }
+      earnedThisFrame = true;
+    }
+
+    if (pitchDelta > 0.02) {
+      addHypePoints(Math.min(0.4, pitchDelta) * 22 * bassBoost);
+      earnedThisFrame = true;
+    }
+  }
+  if (!earnedThisFrame && hypeComboTimer > 0) {
+    hypeComboTimer = Math.max(0, hypeComboTimer - dt);
+    if (hypeComboTimer === 0) {
+      hypeStreak = 0;
+      hypeMultiplier = 1;
+      spinAccum = 0;
+    }
+  }
+  prevPlayerYaw = player.yaw;
+  prevPlayerPitch = player.pitch;
+  prevOnGround = player.onGround;
+
+  if (hypeEventTimer > 0) {
+    hypeEventTimer = Math.max(0, hypeEventTimer - dt);
+    if (hypeEventTimer === 0 && hypeEventEl) {
+      hypeEventEl.classList.remove('show');
+    }
+  }
+  if (hypePopTimer > 0) {
+    hypePopTimer = Math.max(0, hypePopTimer - dt);
+    if (hypePopTimer === 0 && hudHype) {
+      hudHype.classList.remove('pop');
+    }
+  }
+
+  if (hypeLevelScoreEl) {
+    const lvlKey = Math.max(1, Math.min(7, stage));
+    hypeLevelScoreEl.textContent = `HYPE LVL ${lvlKey}: ${levelScores[lvlKey] || 0}`;
+    hypeComboEl.textContent = `x${hypeMultiplier}`;
+    hypeComboEl.classList.toggle('hot', hypeMultiplier >= 4);
+    hypeBarFill.style.width = `${Math.round((hypeComboTimer / 3.2) * 100)}%`;
+    hypeTotalEl.textContent = `CELKEM: ${totalHypeScore}`;
+    hypeBestEl.textContent = `BEST: ${bestHypeScore}`;
+  }
+
   const progress =
     typeof audio.getTrackProgress === 'function'
       ? audio.getTrackProgress()
@@ -718,7 +997,7 @@ engine.start((dt, elapsed) => {
   } else if (stage >= 7) {
     hudLevel.textContent = 'FINÁLE LVL 7/7 · UP UP UP [ZIMNÍ LES]';
   } else if (stage === 6) {
-    hudLevel.textContent = `LVL 6/7 · SPITFIRE [808 ABYSS] · ZBÝVÁ ${formatClock(progress.remaining)}`;
+    hudLevel.textContent = `LVL 6/7 · 283 RIDDIM [808 ABYSS] · ZBÝVÁ ${formatClock(progress.remaining)}`;
   } else if (waitingForRoomEntry && stage === 2) {
     hudLevel.textContent = 'LVL 2/7 ODEMČEN · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)';
   } else if (waitingForRoomEntry && stage === 3) {
@@ -731,7 +1010,7 @@ engine.start((dt, elapsed) => {
     hudLevel.textContent = `LVL ${stage}/7 · BRÁNA ZAVŘENA · ZBÝVÁ ${formatClock(progress.remaining)}`;
   } else {
     const ROOM_HINTS = [
-      'VEJDI DO JBL ROOMU',
+      'VEJDI DO SOUND ROOMU',
       'VEJDI DO MÍSTNOSTI OČÍ',
       'VEJDI DO ZADNÍ KOMORY',
       'VEJDI DO OPHANIM KRYPTY',
@@ -761,7 +1040,7 @@ engine.start((dt, elapsed) => {
   if (devMode) {
     const p = player.position;
     const bassPct = Math.round(bands.bass * 100);
-    const lvlTag = stage >= 7 ? 'ZIMA 7/7' : stage === 6 ? 'SPITFIRE 6/7' : `LVL ${currentLevel}/7`;
+    const lvlTag = stage >= 7 ? 'ZIMA 7/7' : stage === 6 ? '283 RIDDIM 6/7' : `LVL ${currentLevel}/7`;
     hudDebug.textContent =
       `TRXSH PS1 ENGINE v2 | ${lvlTag} | ${currentFps} FPS\n` +
       `XYZ: ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}\n` +

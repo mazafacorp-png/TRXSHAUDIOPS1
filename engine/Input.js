@@ -15,6 +15,15 @@ export class Input {
     this.mouseDx = 0;
     this.mouseDy = 0;
     this.isLocked = false;
+    this.touchActive = false;
+    this.moveX = 0;
+    this.moveY = 0;
+    this.touchSprint = false;
+    this.touchJump = false;
+    this.isTouchDevice =
+      'ontouchstart' in window ||
+      (navigator.maxTouchPoints || 0) > 0 ||
+      Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab') {
@@ -61,9 +70,47 @@ export class Input {
     });
   }
 
+  get isActive() {
+    return this.isLocked || this.touchActive;
+  }
+
+  setTouchActive(active) {
+    this.touchActive = Boolean(active);
+    if (!this.touchActive) {
+      this.moveX = 0;
+      this.moveY = 0;
+      this.touchSprint = false;
+      this.touchJump = false;
+    }
+  }
+
+  setTouchMove(x, y, sprint = false) {
+    this.moveX = Math.max(-1, Math.min(1, x));
+    this.moveY = Math.max(-1, Math.min(1, y));
+    this.touchSprint = Boolean(sprint);
+  }
+
+  setTouchJump(pressed) {
+    this.touchJump = Boolean(pressed);
+  }
+
+  addLookDelta(dx, dy) {
+    if (!this.touchActive) return;
+    this.mouseDx += dx;
+    this.mouseDy += dy;
+  }
+
   requestPointerLock() {
+    if (typeof this.canvas.requestPointerLock !== 'function') return;
     if (document.pointerLockElement !== this.canvas) {
-      this.canvas.requestPointerLock();
+      try {
+        const res = this.canvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {});
+        }
+      } catch {
+        // Ignore on unsupported mobile/webview contexts
+      }
     }
   }
 

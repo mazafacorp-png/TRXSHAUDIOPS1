@@ -48,7 +48,7 @@ export class Player {
    * @param {{ fov?: number, shake?: number } | null} [cameraFx]
    */
   update(dt, elapsed, input, colliders, cameraFx = null) {
-    if (input.isLocked) {
+    if (input.isActive) {
       const { dx, dy } = input.consumeMouseDelta();
       const sensitivity = 0.0022;
       this.yaw -= dx * sensitivity;
@@ -59,16 +59,19 @@ export class Player {
       input.consumeMouseDelta();
     }
 
-    // Horizontal input relative to camera yaw
+    // Horizontal input relative to camera yaw (keyboard + analog touch)
     let moveForward = 0;
     let moveRight = 0;
-    if (input.isLocked) {
+    if (input.isActive) {
       if (input.isDown('KeyW')) moveForward += 1;
       if (input.isDown('KeyS')) moveForward -= 1;
       if (input.isDown('KeyD')) moveRight += 1;
       if (input.isDown('KeyA')) moveRight -= 1;
+      moveForward += input.moveY;
+      moveRight += input.moveX;
     }
 
+    const inputMag = Math.min(1, Math.hypot(moveForward, moveRight));
     const forwardX = -Math.sin(this.yaw);
     const forwardZ = -Math.cos(this.yaw);
     const rightX = Math.cos(this.yaw);
@@ -82,11 +85,12 @@ export class Player {
       dirZ /= len;
     }
 
-    const speed = input.isDown('ShiftLeft') ? this.sprintSpeed : this.walkSpeed;
-    this.velocity.x = dirX * speed;
-    this.velocity.z = dirZ * speed;
+    const isSprinting = input.isDown('ShiftLeft') || input.touchSprint;
+    const speed = isSprinting ? this.sprintSpeed : this.walkSpeed;
+    this.velocity.x = dirX * speed * inputMag;
+    this.velocity.z = dirZ * speed * inputMag;
 
-    if (input.isLocked && input.isDown('Space') && this.onGround) {
+    if (input.isActive && (input.isDown('Space') || input.touchJump) && this.onGround) {
       this.velocity.y = this.jumpSpeed;
       this.onGround = false;
     }
@@ -106,8 +110,8 @@ export class Player {
 
     // Subtle PS1 head-bob while walking on ground
     let bobOffset = 0;
-    if (this.onGround && len > 0.1) {
-      this.bobTimer += dt * (input.isDown('ShiftLeft') ? 13 : 9);
+    if (this.onGround && inputMag > 0.1) {
+      this.bobTimer += dt * (isSprinting ? 13 : 9);
       bobOffset = Math.sin(this.bobTimer) * 0.045;
     } else {
       this.bobTimer = 0;
@@ -119,19 +123,21 @@ export class Player {
     let sYaw = 0;
     let sRoll = 0;
     const shake = cameraFx?.shake ?? 0;
+    const shakeFreq = cameraFx?.shakeFreq ?? 1.0;
     if (shake > 0.001) {
+      const st = elapsed * shakeFreq;
       sRight =
-        (Math.sin(elapsed * 47.0) * 0.6 + Math.cos(elapsed * 83.0) * 0.4) *
+        (Math.sin(st * 47.0) * 0.6 + Math.cos(st * 83.0) * 0.4) *
         0.085 *
         shake;
       sUp =
-        (Math.cos(elapsed * 53.0) * 0.6 + Math.sin(elapsed * 97.0) * 0.4) *
+        (Math.cos(st * 53.0) * 0.6 + Math.sin(st * 97.0) * 0.4) *
         0.085 *
         shake;
-      sPitch = Math.sin(elapsed * 61.0) * 0.032 * shake;
-      sYaw = Math.cos(elapsed * 57.0) * 0.026 * shake;
+      sPitch = Math.sin(st * 61.0) * 0.032 * shake;
+      sYaw = Math.cos(st * 57.0) * 0.026 * shake;
       sRoll =
-        (Math.sin(elapsed * 41.0) * 0.7 + Math.cos(elapsed * 71.0) * 0.3) *
+        (Math.sin(st * 41.0) * 0.7 + Math.cos(st * 71.0) * 0.3) *
         0.052 *
         shake;
     }

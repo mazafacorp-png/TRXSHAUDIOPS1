@@ -25,6 +25,7 @@ export class AudioSystem {
     this._kickEnv = 0;
     this.bands = {
       sub: 0,
+      spitSub: 0,
       bass: 0,
       kick: 0,
       mid: 0,
@@ -266,6 +267,7 @@ export class AudioSystem {
 
     if (!this.enabled || !activeAnalyser || !buf) {
       this.bands.sub = 0;
+      this.bands.spitSub = 0;
       this.bands.bass = 0;
       this.bands.kick = 0;
       this.bands.mid = 0;
@@ -280,6 +282,7 @@ export class AudioSystem {
     activeAnalyser.getByteFrequencyData(buf);
 
     let sub = 0;
+    let spitSub = 0;
     let bass = 0;
     let kick = 0;
     let mid = 0;
@@ -288,20 +291,24 @@ export class AudioSystem {
       const sampleRate = this.ctx?.sampleRate || 48000;
       const binHz = sampleRate / (buf.length * 2);
       const subStart = Math.max(1, Math.round(20 / binHz));
-      const subEnd = Math.max(subStart + 1, Math.ceil(80 / binHz) + 1);
+      const subEnd = Math.max(subStart + 1, Math.ceil(60 / binHz) + 1);
+      const spitStart = Math.max(1, Math.round(60 / binHz));
+      const spitEnd = Math.max(spitStart + 1, Math.ceil(80 / binHz) + 1);
       const kickStart = Math.max(1, Math.round(45 / binHz));
       const kickEnd = Math.max(kickStart + 2, Math.ceil(150 / binHz) + 1);
       const bassEnd = Math.max(subEnd + 2, Math.ceil(200 / binHz) + 1);
       const midEnd = Math.max(bassEnd + 2, Math.ceil(2000 / binHz) + 1);
       const highEnd = Math.max(midEnd + 2, Math.ceil(8000 / binHz) + 1);
 
-      sub = this._avgBins(buf, subStart, subEnd); // True 20 Hz - 80 Hz sub-bass
+      sub = this._avgBins(buf, subStart, subEnd); // True 20 Hz - 60 Hz sub-bass
+      spitSub = this._avgBins(buf, spitStart, spitEnd); // 60 Hz - 80 Hz Spitfire sub-bass
       kick = this._avgBins(buf, kickStart, kickEnd); // 45 Hz - 150 Hz kick punch
       bass = this._avgBins(buf, subStart, bassEnd);
       mid = this._avgBins(buf, bassEnd, midEnd);
       high = this._avgBins(buf, midEnd, highEnd);
     } else {
       sub = this._avgBins(buf, 0, 2);
+      spitSub = this._avgBins(buf, 1, 3);
       kick = this._avgBins(buf, 1, 4);
       bass = this._avgBins(buf, 0, 4);
       mid = this._avgBins(buf, 4, 20);
@@ -322,6 +329,7 @@ export class AudioSystem {
     this._kickEnv = this._kickEnv * 0.65 + kick * 0.35;
 
     this.bands.sub = sub;
+    this.bands.spitSub = spitSub;
     this.bands.bass = bass;
     this.bands.kick = kick;
     this.bands.mid = mid;

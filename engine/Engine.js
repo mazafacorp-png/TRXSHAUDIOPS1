@@ -70,12 +70,16 @@ void main() {
     distUv = clamp(distUv, 0.001, 0.999);
   }
 
-  // Subtle bass-reactive chromatic split
-  float chromaOffset = (0.001 + uBass * 0.006 + uSubDistort * 0.016 + uFlash * 0.022);
-  float r = texture2D(tDiffuse, clamp(distUv + vec2(chromaOffset, 0.0), 0.0, 1.0)).r;
-  float g = texture2D(tDiffuse, distUv).g;
-  float b = texture2D(tDiffuse, clamp(distUv - vec2(chromaOffset, 0.0), 0.0, 1.0)).b;
-  vec3 col = vec3(r, g, b);
+  // True bass-reactive radial motion blur (zero red/blue chromatic aberration)
+  float motionStrength = 0.006 + uSubDistort * 0.065 + uFlash * 0.055 + max(0.0, uBass - 0.30) * 0.032;
+  vec2 radialDir = distUv - 0.5;
+  vec3 col = texture2D(tDiffuse, distUv).rgb * 0.28;
+  col += texture2D(tDiffuse, clamp(distUv - radialDir * (motionStrength * 0.25), 0.0, 1.0)).rgb * 0.20;
+  col += texture2D(tDiffuse, clamp(distUv - radialDir * (motionStrength * 0.50), 0.0, 1.0)).rgb * 0.16;
+  col += texture2D(tDiffuse, clamp(distUv - radialDir * (motionStrength * 0.75), 0.0, 1.0)).rgb * 0.13;
+  col += texture2D(tDiffuse, clamp(distUv - radialDir * (motionStrength * 1.00), 0.0, 1.0)).rgb * 0.10;
+  col += texture2D(tDiffuse, clamp(distUv - radialDir * (motionStrength * 1.30), 0.0, 1.0)).rgb * 0.07;
+  col += texture2D(tDiffuse, clamp(distUv - radialDir * (motionStrength * 1.65), 0.0, 1.0)).rgb * 0.06;
 
   if (uFlash > 0.001) {
     col = mix(col, uFlashColor, clamp(uFlash * 0.62, 0.0, 0.85)) + uFlashColor * (uFlash * 0.30);
@@ -96,12 +100,10 @@ void main() {
   float grain = (hash12(pixelCoord + fract(uTime * 17.3) * 100.0) - 0.5) * uNoise * 0.09;
   col += grain;
 
-  // Dark vignette with subtle toxic-purple bass pulse at edges
+  // Clean dark vignette (no colored edge tint)
   vec2 centered = vUv * 2.0 - 1.0;
   float vig = dot(centered, centered);
   col *= clamp(1.0 - vig * 0.24, 0.45, 1.0);
-  vec3 edgeTint = mix(vec3(0.18, 0.0, 0.35), vec3(0.05, 0.45, 0.02), sin(uTime * 2.0) * 0.5 + 0.5);
-  col += edgeTint * smoothstep(0.65, 1.5, vig) * uBass * 0.22;
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

@@ -398,11 +398,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
     maxZ: -10.0,
   });
 
-  // Low plinth + 3D JBL Speaker Centerpiece (replaces radio)
-  addBox(19.2, 0.25, -14, 1.15, 0.5, 1.15, rustMat);
-  const jblGroup = new THREE.Group();
-  jblGroup.position.set(19.2, 1.15, -14);
-  scene.add(jblGroup);
+  // Low plinth + Animated Avatar Centerpiece (replaces JBL speaker)
+  addBox(19.2, 0.25, -14, 1.35, 0.5, 1.35, rustMat);
 
   const soundRoomGreenLight = new THREE.PointLight(0x39ff14, 5.5, 24, 1.1);
   soundRoomGreenLight.position.set(17.5, 4.6, -12.0);
@@ -456,8 +453,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
   let soundAssetsReady = 0;
   const markSoundAssetReady = () => {
     soundAssetsReady += 1;
-    if (soundAssetsReady === 2 && onNotify) {
-      onNotify('SOUND ROOM: JBL + DÝCHAJÍCÍ REPRÁKY');
+    if (soundAssetsReady === 1 && onNotify) {
+      onNotify('SOUND ROOM: DÝCHAJÍCÍ REPRÁKY + AVATAR');
     }
   };
 
@@ -494,29 +491,6 @@ export function buildLiminalDemo(scene, onNotify = null) {
     },
     undefined,
     (err) => console.error('Chyba při načítání speaker_wall.glb:', err)
-  );
-
-  gltfLoader.load(
-    './assets/models/jbl_speaker.glb',
-    (gltf) => {
-      preparePS1Model(gltf.scene);
-      gltf.scene.updateMatrixWorld(true);
-      const rawBox = new THREE.Box3().setFromObject(gltf.scene);
-      const size = new THREE.Vector3();
-      rawBox.getSize(size);
-      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-      gltf.scene.scale.setScalar(1.35 / maxDim);
-      gltf.scene.updateMatrixWorld(true);
-
-      const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
-      const center = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      gltf.scene.position.set(-center.x, -center.y, -center.z);
-      jblGroup.add(gltf.scene);
-      markSoundAssetReady();
-    },
-    undefined,
-    (err) => console.error('Chyba při načítání jbl_speaker.glb:', err)
   );
 
   const soundOrigin = new THREE.Vector3(21.5, 1.5, -14);
@@ -1062,12 +1036,12 @@ export function buildLiminalDemo(scene, onNotify = null) {
   // 7. 6 DANCING BLEEDING-EYE KIZUNA AVATARS (ONE PER ROOM)
   // =========================================================
   const KIZUNA_PLACEMENTS = [
-    { x: 0.0, z: -19.2, rotY: 0.0, style: 0, phase: 0.0 },             // Main Hall: centered behind white bin
-    { x: 21.5, z: -14.0, rotY: -Math.PI / 2, style: 1, phase: 1.4 },   // JBL Room: centered behind JBL & speakers
-    { x: -22.2, z: -14.0, rotY: Math.PI / 2, style: 2, phase: 2.8 },   // Eyes Room: centered at far eye wall
-    { x: 0.0, z: -37.8, rotY: 0.0, style: 3, phase: 4.1 },             // Back Chamber: centered behind melting head
-    { x: -19.0, z: -34.0, rotY: Math.PI / 2, style: 0, phase: 5.2 },   // Ophanim Crypt: centered behind rings
-    { x: 19.0, z: -34.0, rotY: -Math.PI / 2, style: 1, phase: 0.7 },   // Baile Vault: centered behind alien knot
+    { x: 0.0, y: 0.0, z: -19.2, rotY: 0.0, style: 0, phase: 0.0 },             // Main Hall: centered behind white bin
+    { x: 19.2, y: 0.5, z: -14.0, rotY: -Math.PI / 2, style: 1, phase: 1.4 },   // Sound Room: standing on plinth (replaces JBL)
+    { x: -22.2, y: 0.0, z: -14.0, rotY: Math.PI / 2, style: 2, phase: 2.8 },   // Eyes Room: centered at far eye wall
+    { x: 0.0, y: 0.0, z: -37.8, rotY: 0.0, style: 3, phase: 4.1 },             // Back Chamber: centered behind melting head
+    { x: -19.0, y: 0.0, z: -34.0, rotY: Math.PI / 2, style: 0, phase: 5.2 },   // Ophanim Crypt: centered behind rings
+    { x: 19.0, y: 0.0, z: -34.0, rotY: -Math.PI / 2, style: 1, phase: 0.7 },   // Baile Vault: centered behind alien knot
   ];
   const kizunaAvatars = [];
   const kizunaPuddles = [];
@@ -1099,8 +1073,9 @@ export function buildLiminalDemo(scene, onNotify = null) {
 
   for (let i = 0; i < KIZUNA_PLACEMENTS.length; i++) {
     const spec = KIZUNA_PLACEMENTS[i];
+    const baseY = spec.y || 0;
     const puddle = new THREE.Mesh(kizunaPuddleGeo, kizunaPuddleMat);
-    puddle.position.set(spec.x, 0.015, spec.z);
+    puddle.position.set(spec.x, baseY + 0.015, spec.z);
     scene.add(puddle);
     kizunaPuddles.push(puddle);
 
@@ -1114,9 +1089,10 @@ export function buildLiminalDemo(scene, onNotify = null) {
       kizunaDrops.push({
         mesh: drop,
         avatarIdx: i,
+        baseY,
         x: spec.x + sideX,
         z: spec.z + sideZ,
-        y: 0.2 + ((i * 2 + (sideSign > 0 ? 1 : 0)) * 0.19) % 1.55,
+        y: baseY + 0.2 + ((i * 2 + (sideSign > 0 ? 1 : 0)) * 0.19) % 1.55,
         vy: 0.48 + (i % 3) * 0.16,
       });
     }
@@ -1183,7 +1159,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
           );
         }
 
-        clone.position.set(spec.x, 0.0, spec.z);
+        const baseY = spec.y || 0;
+        clone.position.set(spec.x, baseY, spec.z);
         clone.rotation.y = spec.rotY;
         const baseScale = 1.18;
         clone.scale.setScalar(baseScale);
@@ -1423,7 +1400,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
     spitfireArches.push({ mesh: ring, speed: (i % 2 === 0 ? 1 : -1) * (0.28 + i * 0.08) });
   }
 
-  const spitfireOrbCount = 260;
+  const spitfireOrbCount = 72;
   const spitfireOrbPos = new Float32Array(spitfireOrbCount * 3);
   const spitfireOrbBase = [];
   for (let i = 0; i < spitfireOrbCount; i++) {
@@ -1439,10 +1416,16 @@ export function buildLiminalDemo(scene, onNotify = null) {
   }
   const spitfireOrbGeo = new THREE.BufferGeometry();
   spitfireOrbGeo.setAttribute('position', new THREE.BufferAttribute(spitfireOrbPos, 3));
-  const spitfireOrbs = new THREE.Points(
-    spitfireOrbGeo,
-    new THREE.PointsMaterial({ color: 0xd980ff, size: 0.34, sizeAttenuation: true })
-  );
+  const spitfireOrbMat = new THREE.PointsMaterial({
+    color: 0xd980ff,
+    size: 0.28,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+  });
+  const spitfireOrbs = new THREE.Points(spitfireOrbGeo, spitfireOrbMat);
+  spitfireOrbs.visible = false;
   scene.add(spitfireOrbs);
 
   const spitfireSubLight = new THREE.PointLight(0xb400ff, 9.0, 72, 0.85);
@@ -1622,6 +1605,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
   let bassAvg = 0.25;
   let energyAvg = 0.2;
   let smoothSubDistort = 0;
+  let smoothSpitSub = 0;
+  let smoothSpitOrbOpacity = 0;
   let smoothHeadScale = 1.0;
   let flashColorIdx = 0;
   let prevLfoCrest = false;
@@ -1674,12 +1659,12 @@ export function buildLiminalDemo(scene, onNotify = null) {
     const isDropSurge = energy > Math.max(0.34, energyAvg * 1.06);
     const isSubDrop = isDropSurge && (sub > 0.24 || dropTransient > 0.28);
 
-    // Kizuna avatars beat-synced dance phase, dynamic bass scaling & eye blood drops
-    dancePhase += dt * (4.8 + sub * 5.2 + bass * 2.4 + kickHit * 3.0);
+    // Kizuna avatars beat-synced dance phase (0.5x tempo), dynamic bass scaling & eye blood drops
+    dancePhase += dt * 0.5 * (4.8 + sub * 5.2 + bass * 2.4 + kickHit * 3.0);
     smoothDanceSub += (sub - smoothDanceSub) * (1.0 - Math.exp(-dt * 24.0));
     smoothDanceBass += (bass - smoothDanceBass) * (1.0 - Math.exp(-dt * 20.0));
     smoothDanceKick = Math.max(kickHit, smoothDanceKick * Math.exp(-dt * 10.5));
-    danceUniforms.uDanceTime.value = time;
+    danceUniforms.uDanceTime.value = time * 0.5;
     danceUniforms.uDancePhase.value = dancePhase;
     danceUniforms.uDanceSub.value = smoothDanceSub;
     danceUniforms.uDanceBass.value = smoothDanceBass;
@@ -1708,9 +1693,9 @@ export function buildLiminalDemo(scene, onNotify = null) {
     for (const kd of kizunaDrops) {
       kd.vy += 2.6 * kizFallBoost * dt;
       kd.y -= kd.vy * dt;
-      if (kd.y <= 0.03) {
+      if (kd.y <= (kd.baseY || 0) + 0.03) {
         const sc = kizunaAvatars[kd.avatarIdx]?.smoothScale ?? 1.18;
-        kd.y = 1.48 * sc;
+        kd.y = (kd.baseY || 0) + 1.48 * sc;
         kd.vy = 0.45 + Math.random() * 0.35;
       }
       kd.mesh.position.set(kd.x, kd.y, kd.z);
@@ -1849,18 +1834,13 @@ export function buildLiminalDemo(scene, onNotify = null) {
       );
     }
 
-    // Sound Room: JBL Speaker Centerpiece + Dramatic Breathing Speaker Wall (20-80 Hz)
-    soundRoomGreenLight.intensity = 4.8 + sub * 9.5 + kickHit * 4.0;
-    soundRoomPurpleLight.intensity = 4.8 + sub * 9.5 + kickHit * 4.0;
+    // Sound Room: Dramatic Breathing Speaker Wall + Animated Avatar on plinth
+    soundRoomGreenLight.intensity = 4.8 + sub * 7.5 + kickHit * 3.0;
+    soundRoomPurpleLight.intensity = 4.8 + sub * 7.5 + kickHit * 3.0;
 
-    const jblScale = 1.0 + sub * 0.85 + kickHit * 0.58;
-    jblGroup.scale.setScalar(jblScale);
-    jblGroup.rotation.y += dt * (0.45 + sub * 2.8);
-    jblGroup.position.y = 1.15 + Math.sin(time * 2.4) * 0.06 + sub * 0.22;
-
-    const wallBreath = 0.38 * (0.5 + 0.5 * Math.sin(breathPhase));
+    const wallBreath = 0.30 * (0.5 + 0.5 * Math.sin(breathPhase));
     speakerWallAnim.scale.x =
-      1.0 + wallBreath + sub * 1.95 + kickHit * 1.15;
+      1.0 + wallBreath + sub * 1.45 + kickHit * 0.85;
     speakerWallAnim.scale.z = 1.0 + sub * 0.06;
     soundRoomWallLight.intensity = 5.0 + sub * 8.0 + kickHit * 6.0;
 
@@ -1939,15 +1919,18 @@ export function buildLiminalDemo(scene, onNotify = null) {
     const targetRoom = inBreathingRoom ? 1.0 : 0.88;
     roomBlend += (targetRoom - roomBlend) * (1.0 - Math.exp(-dt * 4.5));
 
-    const fovAmount = breathConfig.fovAmount ?? 1.35;
-    const shakeAmount = breathConfig.shakeAmount ?? 1.65;
+    const fovAmount = breathConfig.fovAmount ?? 0.90;
+    const shakeAmount = breathConfig.shakeAmount ?? 0.50;
     const flashAmount = breathConfig.flashAmount ?? 1.0;
     const distortAmount = breathConfig.distortAmount ?? 0.70;
 
-    // Camera FOV breathing + bass rush
+    // 20-60 Hz true sub-bass gate (0 below 42% so tracks never shake from the start)
+    const subGate = Math.max(0, sub - 0.42) / 0.58;
+
+    // Camera FOV breathing + gentler bass rush
     const targetFov = THREE.MathUtils.clamp(
       75 +
-        (Math.sin(breathPhase) * 3.4 + smoothDrive * 12.5 + smoothPunch * 9.5) *
+        (Math.sin(breathPhase) * 1.6 + smoothDrive * 6.5 + subGate * 8.5) *
           fovAmount *
           roomBlend,
       58,
@@ -1955,19 +1938,14 @@ export function buildLiminalDemo(scene, onNotify = null) {
     );
     currentFov += (targetFov - currentFov) * (1.0 - Math.exp(-dt * 14.0));
 
-    // Bass camera shake
+    // Strictly 20-60 Hz sub-bass camera shake (gated off below threshold)
     let shakeSource = 0;
     if (mode === 'lfo') {
-      shakeSource = Math.max(0, smoothDrive - 0.35) * 1.2 + smoothPunch * 1.0;
+      shakeSource = Math.max(0, smoothDrive - 0.55) * 0.9;
     } else {
-      const bassOver = Math.max(0, Math.max(bass, sub) - 0.14) / 0.86;
-      shakeSource =
-        bassOver * bassOver * 1.15 +
-        dropTransient * 1.45 +
-        kickHit * 0.85 +
-        smoothDrive * 0.35;
+      shakeSource = subGate * subGate * 1.05;
     }
-    let shake = Math.min(3.4, shakeSource * shakeAmount * roomBlend);
+    let shake = Math.min(2.2, shakeSource * shakeAmount * roomBlend);
     let spitfireFovBoost = 0;
 
     // Kick-transient-only strobe flash + Dark Green Lightning in Back Head Chamber
@@ -2062,50 +2040,63 @@ export function buildLiminalDemo(scene, onNotify = null) {
     const inSpitfire = Boolean(playerPos && playerPos.z < -205);
     const inWinter = Boolean(playerPos && playerPos.z < -85 && !inSpitfire);
     if (inSpitfire) {
+      const rawSpit6080 = bands.spitSub ?? sub;
+      const spitGate = Math.max(0, rawSpit6080 - 0.34) / 0.66;
+      smoothSpitSub += (spitGate - smoothSpitSub) * (1.0 - Math.exp(-dt * 4.2));
+
       scene.background.setHex(0x04000a);
       scene.fog.color.setHex(0x0e021d);
-      scene.fog.density = Math.max(0.018, 0.038 - sub * 0.016);
+      scene.fog.density = Math.max(0.02, 0.038 - smoothSpitSub * 0.014);
 
-      spitfireCoreGroup.rotation.y += dt * (0.45 + sub * 3.8 + kickHit * 2.2);
-      spitfireCoreGroup.rotation.z = Math.sin(time * 1.1) * (0.14 + sub * 0.45);
-      spitfireCoreGroup.position.y = 4.4 + Math.sin(time * 1.6) * 0.45 + sub * 1.85;
-      spitfireCoreGroup.scale.setScalar(1.0 + sub * 0.65 + kickHit * 0.38);
+      spitfireCoreGroup.rotation.y += dt * (0.2 + smoothSpitSub * 1.35);
+      spitfireCoreGroup.rotation.z = Math.sin(time * 0.55) * (0.08 + smoothSpitSub * 0.25);
+      spitfireCoreGroup.position.y = 4.4 + Math.sin(time * 0.85) * 0.35 + smoothSpitSub * 1.15;
+      spitfireCoreGroup.scale.setScalar(1.0 + smoothSpitSub * 0.45);
 
       for (const p of spitfirePillars) {
-        p.mesh.scale.set(1.0 + sub * 0.9, 1.0 + sub * 2.4 + kickHit * 1.1, 1.0 + sub * 0.9);
-        p.mesh.position.y = p.baseY + Math.sin(time * 2.2 + p.phase) * 0.4 + sub * 1.4;
+        p.mesh.scale.set(1.0 + smoothSpitSub * 0.6, 1.0 + smoothSpitSub * 1.85, 1.0 + smoothSpitSub * 0.6);
+        p.mesh.position.y = p.baseY + Math.sin(time * 1.1 + p.phase) * 0.3 + smoothSpitSub * 0.9;
       }
       for (const arch of spitfireArches) {
-        arch.mesh.rotation.z += dt * arch.speed * (1.0 + sub * 4.5);
-        arch.mesh.scale.setScalar(1.0 + sub * 0.42 + kickHit * 0.25);
+        arch.mesh.rotation.z += dt * arch.speed * (0.45 + smoothSpitSub * 1.4);
+        arch.mesh.scale.setScalar(1.0 + smoothSpitSub * 0.28);
       }
 
-      const orbPos = spitfireOrbGeo.attributes.position;
-      const radialBoost = 1.0 + sub * 0.45 + kickHit * 0.2;
-      for (let i = 0; i < spitfireOrbCount; i++) {
-        const b = spitfireOrbBase[i];
-        const a = b.th + time * (0.12 + sub * 0.5);
-        const rr = b.r * radialBoost;
-        orbPos.setXYZ(
-          i,
-          Math.cos(a) * rr,
-          ((b.by + time * (0.6 + sub * 2.5)) % 15.0) + 0.4,
-          -260.0 + Math.sin(a) * rr
-        );
+      const targetOrbOp =
+        smoothSpitSub > 0.12 ? Math.min(0.85, (smoothSpitSub - 0.12) * 1.45) : 0.0;
+      smoothSpitOrbOpacity +=
+        (targetOrbOp - smoothSpitOrbOpacity) * (1.0 - Math.exp(-dt * 5.0));
+      spitfireOrbMat.opacity = smoothSpitOrbOpacity;
+      spitfireOrbs.visible = smoothSpitOrbOpacity > 0.015;
+
+      if (spitfireOrbs.visible) {
+        const orbPos = spitfireOrbGeo.attributes.position;
+        const radialBoost = 1.0 + smoothSpitSub * 0.35;
+        for (let i = 0; i < spitfireOrbCount; i++) {
+          const b = spitfireOrbBase[i];
+          const a = b.th + time * (0.04 + smoothSpitSub * 0.16);
+          const rr = b.r * radialBoost;
+          orbPos.setXYZ(
+            i,
+            Math.cos(a) * rr,
+            ((b.by + time * (0.28 + smoothSpitSub * 0.95)) % 15.0) + 0.4,
+            -260.0 + Math.sin(a) * rr
+          );
+        }
+        orbPos.needsUpdate = true;
       }
-      orbPos.needsUpdate = true;
 
-      spitfireSubLight.color.lerpColors(purpleCol, greenCol, Math.min(1, sub * 0.65 + kickHit * 0.45));
-      spitfireSubLight.intensity = 5.5 + sub * 24.0 + kickHit * 14.0;
-      spitfireRimLight.intensity = 2.5 + sub * 12.0 + bass * 4.0;
+      spitfireSubLight.color.lerpColors(purpleCol, greenCol, Math.min(1, smoothSpitSub * 0.85));
+      spitfireSubLight.intensity = 5.5 + smoothSpitSub * 18.0;
+      spitfireRimLight.intensity = 2.5 + smoothSpitSub * 9.0 + bass * 2.5;
 
-      // Violent 808 sub-bass physical feel in Spitfire Void
-      shake = Math.min(2.6, shake + sub * 0.72 + kickHit * 0.55);
-      spitfireFovBoost = sub * 8.5 + kickHit * 4.0;
+      // Slower dreamy 60-80 Hz sub-bass sway & ramp in Spitfire Void
+      shake = Math.min(1.6, shake * 0.35 + smoothSpitSub * smoothSpitSub * 0.95 * shakeAmount);
+      spitfireFovBoost = smoothSpitSub * 6.5;
     } else if (inWinter) {
-      scene.background.setHex(0x0a1326);
-      scene.fog.color.setHex(0x101c34);
-      scene.fog.density = 0.018;
+      scene.background.setHex(0x162234);
+      scene.fog.color.setHex(0x22324a);
+      scene.fog.density = Math.max(0.048, 0.072 - sub * 0.014);
       winterAuroraLight.color.lerpColors(purpleCol, greenCol, 0.5 + 0.5 * Math.sin(time * 1.6 + sub * 2.0));
       winterAuroraLight.intensity = 6.5 + sub * 9.5 + kickHit * 5.0;
       winterPortalMesh.rotation.y += dt * (1.0 + sub * 3.0);
@@ -2160,7 +2151,12 @@ export function buildLiminalDemo(scene, onNotify = null) {
     }
     engine.setPostParam('jitter', Math.min(2.5, finalJitter));
 
-    return { fov: Math.min(108, currentFov + spitfireFovBoost), shake, flash: flashLevel };
+    return {
+      fov: Math.min(108, currentFov + spitfireFovBoost),
+      shake,
+      flash: flashLevel,
+      shakeFreq: inSpitfire ? 0.28 : 1.0,
+    };
   }
 
   return {
