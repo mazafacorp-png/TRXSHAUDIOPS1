@@ -40,7 +40,7 @@ const engine = new Engine(canvas);
 const audio = new AudioSystem();
 const modelLoader = new ModelLoader(engine.scene);
 const demo = buildLiminalDemo(engine.scene, (msg) => showToast(msg, 2.8));
-const player = new Player(engine.camera, engine.scene, new THREE.Vector3(0, 0.05, 6.5));
+const player = new Player(engine.camera, engine.scene, new THREE.Vector3(0, 0.05, -6.2));
 
 const BREATH_MODES = ['auto', 'bass', 'mid', 'high', 'lfo'];
 const breathConfig = {
@@ -102,7 +102,9 @@ async function startLevel(level, notify = true) {
   try {
     currentLevel = clamped;
     progressionStarted = true;
-    demo.setUnlockedLevel(clamped);
+    if (typeof demo.setUnlockedLevel === 'function') {
+      demo.setUnlockedLevel(clamped);
+    }
     devLevelButtons.forEach((btn) => {
       btn.classList.toggle('active', parseInt(btn.dataset.level, 10) === clamped);
     });
@@ -114,9 +116,7 @@ async function startLevel(level, notify = true) {
     }
   } catch (err) {
     console.error('Chyba při načítání levelu:', err);
-    if (!audio.hasCustomTrack) {
-      await audio.start(true);
-    }
+    showToast('CHYBA: CHYBÍ AUDIO SOUBOR (NAHRAJ SLOŽKU assets/)', 4.0);
   } finally {
     levelLoading = false;
   }
@@ -140,6 +140,13 @@ function showToast(text, seconds = 2.8) {
   hudToast.textContent = text;
   hudToast.classList.add('visible');
   toastTimer = seconds;
+}
+
+if (
+  typeof audio.getTrackProgress !== 'function' ||
+  typeof demo.setUnlockedLevel !== 'function'
+) {
+  showToast('CHYBA UPLOADU: CHYBÍ PODSLOŽKY engine/ A scenes/', 8.0);
 }
 
 function setPanelOpen(open) {
@@ -455,7 +462,10 @@ engine.start((dt, elapsed) => {
   );
   player.update(dt, elapsed, input, demo.colliders, cameraFx);
 
-  const progress = audio.getTrackProgress();
+  const progress =
+    typeof audio.getTrackProgress === 'function'
+      ? audio.getTrackProgress()
+      : { currentTime: 0, duration: 0, remaining: 0 };
 
   // Check nearest interactable prompt
   let activePrompt = '';

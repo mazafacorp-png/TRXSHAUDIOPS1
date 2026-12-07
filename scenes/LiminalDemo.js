@@ -1,0 +1,1354 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { preparePS1Model } from '../engine/ModelLoader.js';
+import {
+  breathingUniforms,
+  createBreathingWallMaterial,
+  createMeltingMaterial,
+  createPS1Material,
+  createProceduralTexture,
+  meltingUniforms,
+} from '../engine/PS1Material.js';
+
+/**
+ * Builds the playable PS1 liminal horror demo level.
+ * @param {THREE.Scene} scene
+ * @param {(msg: string) => void} [onNotify]
+ */
+export function buildLiminalDemo(scene, onNotify = null) {
+  const colliders = [];
+  const interactables = [];
+
+  const concreteMat = createPS1Material({
+    map: createProceduralTexture('concrete', { size: 64, repeatX: 4, repeatY: 2 }),
+  });
+  const floorTileMat = createPS1Material({
+    map: createProceduralTexture('tiles', { size: 64, repeatX: 12, repeatY: 16 }),
+  });
+  const corridorTileMat = createPS1Material({
+    map: createProceduralTexture('tiles', { size: 64, repeatX: 3, repeatY: 6 }),
+  });
+  const rustMat = createPS1Material({
+    map: createProceduralTexture('rust', { size: 64, repeatX: 2, repeatY: 2 }),
+  });
+  const carpetMat = createPS1Material({
+    map: createProceduralTexture('carpet', { size: 64, repeatX: 4, repeatY: 4 }),
+  });
+  const toxicMat = createPS1Material({
+    map: createProceduralTexture('toxic', { size: 64, repeatX: 1, repeatY: 1 }),
+    emissive: 0x39ff14,
+    emissiveIntensity: 0.45,
+  });
+  const voidMat = createPS1Material({
+    map: createProceduralTexture('void', { size: 64, repeatX: 2, repeatY: 2 }),
+    emissive: 0x440077,
+    emissiveIntensity: 0.35,
+  });
+
+  /**
+   * Adds a box mesh and optionally registers its world-space AABB collider.
+   */
+  function addBox(x, y, z, w, h, d, material, solid = true) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+
+    if (solid) {
+      colliders.push({
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minY: y - h / 2,
+        maxY: y + h / 2,
+        minZ: z - d / 2,
+        maxZ: z + d / 2,
+      });
+    }
+    return mesh;
+  }
+
+  // Base ambient + hemisphere fill light so models & rooms read clearly
+  const ambient = new THREE.AmbientLight(0x4a3d60, 2.65);
+  scene.add(ambient);
+  const hemiLight = new THREE.HemisphereLight(0x756394, 0x261f33, 1.15);
+  scene.add(hemiLight);
+
+  const texLoader = new THREE.TextureLoader();
+  const loadPS1Tex = (url, repeatX = 1, repeatY = 1) => {
+    const tex = texLoader.load(url);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    return tex;
+  };
+  const objLoader = new OBJLoader();
+  const gltfLoader = new GLTFLoader();
+
+  // =========================================================
+  // 1. SPAWN CORRIDOR (z = 8 to z = -4, x = -2.5 to 2.5)
+  // =========================================================
+  addBox(0, -0.25, 2, 5, 0.5, 12, corridorTileMat); // Floor
+  addBox(0, 4.65, 2, 5, 0.5, 12, concreteMat); // High ceiling
+  addBox(-2.75, 2.2, 2, 0.5, 4.9, 12, concreteMat); // Left wall
+  addBox(2.75, 2.2, 2, 0.5, 4.9, 12, concreteMat); // Right wall
+  addBox(0, 2.2, 8.25, 6, 4.9, 0.5, rustMat); // Back wall behind spawn
+
+  // Doorway frame leading into main ritual chamber (z = -4)
+  addBox(-1.95, 2.2, -4, 1.1, 4.9, 0.6, rustMat);
+  addBox(1.95, 2.2, -4, 1.1, 4.9, 0.6, rustMat);
+  addBox(0, 3.8, -4, 2.8, 1.7, 0.6, rustMat);
+
+  // Flickering cold corridor ceiling light
+  const corridorLamp = addBox(0, 4.3, 2.5, 1.1, 0.14, 0.35, createPS1Material({
+    color: 0xd8f8ff,
+    emissive: 0xaaddff,
+    emissiveIntensity: 0.9,
+  }), false);
+  const corridorLight = new THREE.PointLight(0xd4f2ff, 5.5, 18, 1.2);
+  corridorLight.position.set(0, 3.9, 2.5);
+  scene.add(corridorLight);
+
+  // =========================================================
+  // 2. MAIN RITUAL CHAMBER (z = -4 to -24, x = -12 to 12)
+  // =========================================================
+  addBox(0, -0.25, -14, 24, 0.5, 20, floorTileMat); // Floor
+  addBox(0, 8.75, -14, 24, 0.5, 20, concreteMat); // Extra-high ceiling
+
+  // Front wall (z = -4) left & right of doorway
+  addBox(-7.25, 4.25, -4, 9.5, 9.0, 0.5, concreteMat);
+  addBox(7.25, 4.25, -4, 9.5, 9.0, 0.5, concreteMat);
+  addBox(0, 6.15, -4, 5.0, 5.2, 0.5, concreteMat);
+
+  // Back wall (z = -24) with doorway opening to Breathing Chamber (x = -2.5 to 2.5, y = 0 to 3.6)
+  addBox(-7.375, 4.25, -24.25, 9.75, 9.0, 0.5, concreteMat);
+  addBox(7.375, 4.25, -24.25, 9.75, 9.0, 0.5, concreteMat);
+  addBox(0, 6.175, -24.25, 5.0, 5.15, 0.5, concreteMat);
+
+  const breathDoorStripMat = createPS1Material({
+    color: 0x9b00ff,
+    emissive: 0x9b00ff,
+    emissiveIntensity: 0.95,
+  });
+  addBox(0, 3.52, -23.95, 4.6, 0.16, 0.16, breathDoorStripMat, false);
+
+  // Right wall (x = 12) with doorway gap to Sound Room (z = -11 to -17)
+  addBox(12.25, 4.25, -7.5, 0.5, 9.0, 7, concreteMat);
+  addBox(12.25, 4.25, -20.5, 0.5, 9.0, 7, concreteMat);
+  addBox(12.25, 5.95, -14, 0.5, 5.6, 6, concreteMat);
+
+  // Left wall (x = -12) with doorway gap to Side Alcove (z = -11 to -17)
+  addBox(-12.25, 4.25, -7.5, 0.5, 9.0, 7, concreteMat);
+  addBox(-12.25, 4.25, -20.5, 0.5, 9.0, 7, concreteMat);
+  addBox(-12.25, 5.95, -14, 0.5, 5.6, 6, concreteMat);
+
+  // 6 Concrete Pillars
+  const pillarCoords = [
+    [-5.5, -9], [5.5, -9],
+    [-5.5, -14], [5.5, -14],
+    [-5.5, -19], [5.5, -19],
+  ];
+  for (const [px, pz] of pillarCoords) {
+    addBox(px, 4.25, pz, 1.3, 8.5, 1.3, concreteMat);
+  }
+
+  // Raised central altar + Glowing White Trash Bin
+  addBox(0, 0.25, -14, 4.2, 0.5, 4.2, rustMat);
+  addBox(0, 0.7, -14, 2.2, 0.4, 2.2, voidMat);
+
+  const whiteBinMat = createPS1Material({
+    color: 0xffffff,
+    emissive: 0xe6fff2,
+    emissiveIntensity: 0.85,
+    side: THREE.DoubleSide,
+  });
+  const whiteBinGroup = new THREE.Group();
+  whiteBinGroup.position.set(0, 1.9, -14);
+  scene.add(whiteBinGroup);
+
+  objLoader.load(
+    './assets/models/white_bin.obj',
+    (obj) => {
+      obj.traverse((child) => {
+        if (!child.isMesh) return;
+        if (!child.geometry.attributes.normal) {
+          child.geometry.computeVertexNormals();
+        }
+        child.material = whiteBinMat;
+      });
+      obj.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(obj);
+      const size = new THREE.Vector3();
+      rawBox.getSize(size);
+      const scale = 1.55 / Math.max(size.y, 0.001);
+      obj.scale.setScalar(scale);
+      obj.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(obj);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      obj.position.set(-center.x, -center.y, -center.z);
+      whiteBinGroup.add(obj);
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání white_bin.obj:', err)
+  );
+
+  const binLight = new THREE.PointLight(0xffffff, 4.8, 16, 1.1);
+  binLight.position.set(0, 2.35, -13.2);
+  scene.add(binLight);
+
+  const chamberLight = new THREE.PointLight(0x39ff14, 6.5, 30, 1.1);
+  chamberLight.position.set(0, 3.3, -14);
+  scene.add(chamberLight);
+
+  const hallFillA = new THREE.PointLight(0x9b00ff, 4.2, 26, 1.15);
+  hallFillA.position.set(-7, 6.0, -19);
+  scene.add(hallFillA);
+
+  const hallFillB = new THREE.PointLight(0x39ff14, 4.2, 26, 1.15);
+  hallFillB.position.set(7, 6.0, -9);
+  scene.add(hallFillB);
+
+  // =========================================================
+  // 3. BLEEDING SUB-BASS EYES ROOM (x = -12 to -24, z = -10 to -18)
+  // =========================================================
+  const eyeWallMat = createPS1Material({
+    map: loadPS1Tex('./assets/textures/void_eyes_wall.png', 3, 2),
+    emissive: 0x1a0208,
+    emissiveIntensity: 0.45,
+  });
+
+  addBox(-18, -0.25, -14, 12, 0.5, 8, carpetMat); // Floor
+  addBox(-18, 6.25, -14, 12, 0.5, 8, eyeWallMat); // High ceiling
+  addBox(-24.25, 3.0, -14, 0.5, 6.5, 8.5, eyeWallMat); // Far wall
+  addBox(-18, 3.0, -9.75, 12.5, 6.5, 0.5, eyeWallMat); // North wall
+  addBox(-18, 3.0, -18.25, 12.5, 6.5, 0.5, eyeWallMat); // South wall
+
+  // Glowing crimson strip above Bleeding Eyes entrance
+  addBox(
+    -12.25,
+    3.2,
+    -14,
+    0.6,
+    0.16,
+    5.2,
+    createPS1Material({
+      color: 0xff1133,
+      emissive: 0xcc0022,
+      emissiveIntensity: 0.95,
+    }),
+    false
+  );
+
+  const eyeRoomRedLight = new THREE.PointLight(0xff1133, 5.8, 24, 1.1);
+  eyeRoomRedLight.position.set(-18.5, 4.0, -14.0);
+  scene.add(eyeRoomRedLight);
+
+  const eyeRoomPurpleLight = new THREE.PointLight(0x9b00ff, 4.8, 22, 1.15);
+  eyeRoomPurpleLight.position.set(-15.0, 3.8, -14.0);
+  scene.add(eyeRoomPurpleLight);
+
+  // 20 Animated Sub-Bass-Opening Bleeding Eyes + Blood Streams & Drops
+  const lidMat = createPS1Material({
+    color: 0x260610,
+    emissive: 0x180008,
+    emissiveIntensity: 0.5,
+    side: THREE.DoubleSide,
+  });
+  const bloodMat = createMeltingMaterial({
+    color: 0xd80018,
+    emissive: 0x660008,
+    emissiveIntensity: 0.9,
+    meltScale: 1.5,
+  });
+  const bloodPoolMat = createPS1Material({
+    color: 0x990012,
+    emissive: 0x440006,
+    emissiveIntensity: 0.65,
+  });
+  const eyeballFallbackMat = createPS1Material({
+    color: 0xf4ecec,
+    emissive: 0x220408,
+  });
+  const upperLidGeo = new THREE.SphereGeometry(
+    0.4,
+    10,
+    6,
+    0,
+    Math.PI * 2,
+    0,
+    Math.PI * 0.52
+  );
+  const lowerLidGeo = new THREE.SphereGeometry(
+    0.4,
+    10,
+    6,
+    0,
+    Math.PI * 2,
+    Math.PI * 0.48,
+    Math.PI * 0.52
+  );
+  const fallbackEyeGeo = new THREE.SphereGeometry(0.35, 10, 8);
+  const bloodStreamGeo = new THREE.CylinderGeometry(0.075, 0.018, 0.9, 6, 5);
+  bloodStreamGeo.translate(0, -0.45, 0);
+  const bloodPoolGeo = new THREE.CylinderGeometry(0.55, 0.62, 0.03, 8);
+  const bloodDropGeo = new THREE.OctahedronGeometry(0.05, 0);
+
+  const eyeSpecs = [
+    // Far wall (x = -23.9)
+    { x: -23.9, y: 1.65, z: -11.4, rx: 0, ry: Math.PI / 2, s: 1.05 },
+    { x: -23.9, y: 3.55, z: -11.4, rx: 0, ry: Math.PI / 2, s: 0.95 },
+    { x: -23.9, y: 2.55, z: -14.0, rx: 0, ry: Math.PI / 2, s: 1.35 },
+    { x: -23.9, y: 1.65, z: -16.6, rx: 0, ry: Math.PI / 2, s: 1.05 },
+    { x: -23.9, y: 3.55, z: -16.6, rx: 0, ry: Math.PI / 2, s: 0.95 },
+    // North wall (z = -10.05)
+    { x: -14.6, y: 1.85, z: -10.05, rx: 0, ry: 0, s: 0.95 },
+    { x: -17.3, y: 3.4, z: -10.05, rx: 0, ry: 0, s: 1.1 },
+    { x: -20.2, y: 1.85, z: -10.05, rx: 0, ry: 0, s: 1.0 },
+    { x: -22.3, y: 3.4, z: -10.05, rx: 0, ry: 0, s: 0.9 },
+    // South wall (z = -17.95)
+    { x: -14.6, y: 3.35, z: -17.95, rx: 0, ry: Math.PI, s: 0.95 },
+    { x: -17.3, y: 1.85, z: -17.95, rx: 0, ry: Math.PI, s: 1.1 },
+    { x: -20.2, y: 3.35, z: -17.95, rx: 0, ry: Math.PI, s: 1.0 },
+    { x: -22.3, y: 1.85, z: -17.95, rx: 0, ry: Math.PI, s: 0.9 },
+    // Entry flank walls (x = -12.55, inner face of x=-12.25 wall)
+    { x: -12.55, y: 2.4, z: -10.6, rx: 0, ry: -Math.PI / 2, s: 0.85 },
+    { x: -12.55, y: 2.4, z: -17.4, rx: 0, ry: -Math.PI / 2, s: 0.85 },
+    // Ceiling staring straight down (y = 5.95)
+    { x: -15.5, y: 5.95, z: -12.2, rx: Math.PI / 2, ry: 0, s: 1.15 },
+    { x: -15.5, y: 5.95, z: -15.8, rx: Math.PI / 2, ry: 0, s: 1.15 },
+    { x: -20.5, y: 5.95, z: -12.2, rx: Math.PI / 2, ry: 0, s: 1.15 },
+    { x: -20.5, y: 5.95, z: -15.8, rx: Math.PI / 2, ry: 0, s: 1.15 },
+    { x: -18.0, y: 5.95, z: -14.0, rx: Math.PI / 2, ry: 0, s: 1.3 },
+  ];
+
+  const bleedingEyes = [];
+  const bloodStreams = [];
+  const bloodDrops = [];
+
+  eyeSpecs.forEach((spec, idx) => {
+    const unit = new THREE.Group();
+    unit.position.set(spec.x, spec.y, spec.z);
+    unit.rotation.set(spec.rx, spec.ry, 0);
+    unit.scale.setScalar(spec.s);
+    scene.add(unit);
+
+    const eyeballHolder = new THREE.Group();
+    const fallbackBall = new THREE.Mesh(fallbackEyeGeo, eyeballFallbackMat);
+    eyeballHolder.add(fallbackBall);
+    unit.add(eyeballHolder);
+
+    const upperLid = new THREE.Mesh(upperLidGeo, lidMat);
+    const lowerLid = new THREE.Mesh(lowerLidGeo, lidMat);
+    unit.add(upperLid, lowerLid);
+
+    bleedingEyes.push({ unit, eyeballHolder, upperLid, lowerLid, phase: idx * 0.45 });
+
+    // World-vertical blood stream dripping from underneath each eye
+    const stream = new THREE.Mesh(bloodStreamGeo, bloodMat);
+    stream.position.set(spec.x, spec.y - 0.25 * spec.s, spec.z);
+    scene.add(stream);
+    bloodStreams.push(stream);
+
+    if (spec.rx === 0) {
+      const pool = new THREE.Mesh(bloodPoolGeo, bloodPoolMat);
+      pool.position.set(spec.x, 0.02, spec.z);
+      pool.scale.setScalar(spec.s * 0.85);
+      scene.add(pool);
+    }
+
+    const drop = new THREE.Mesh(bloodDropGeo, bloodMat);
+    drop.scale.set(0.65, 2.2, 0.65);
+    scene.add(drop);
+    bloodDrops.push({
+      mesh: drop,
+      x: spec.x,
+      topY: spec.y - 0.35 * spec.s,
+      z: spec.z,
+      y: 0.1 + ((idx * 0.37) % Math.max(0.5, spec.y - 0.4)),
+      vy: 0.6 + (idx % 4) * 0.25,
+    });
+  });
+
+  // =========================================================
+  // 4. SOUND ROOM (x = 12 to 24, z = -10 to -18)
+  // =========================================================
+  addBox(18, -0.25, -14, 12, 0.5, 8, floorTileMat); // Floor
+  addBox(18, 6.25, -14, 12, 0.5, 8, concreteMat); // High ceiling
+  addBox(24.25, 3.0, -14, 0.5, 6.5, 8.5, rustMat); // Far wall
+  addBox(18, 3.0, -9.75, 12.5, 6.5, 0.5, concreteMat); // North wall
+  addBox(18, 3.0, -18.25, 12.5, 6.5, 0.5, concreteMat); // South wall
+
+  // Glowing toxic strip above Sound Room entrance
+  addBox(12.25, 3.25, -14, 0.6, 0.16, 5.2, toxicMat, false);
+
+  // Solid collider along front speaker wall
+  colliders.push({
+    minX: 22.8,
+    maxX: 24.0,
+    minY: 0,
+    maxY: 6.0,
+    minZ: -18.0,
+    maxZ: -10.0,
+  });
+
+  // Low plinth + 3D JBL Speaker Centerpiece (replaces radio)
+  addBox(19.2, 0.25, -14, 1.15, 0.5, 1.15, rustMat);
+  const jblGroup = new THREE.Group();
+  jblGroup.position.set(19.2, 1.15, -14);
+  scene.add(jblGroup);
+
+  const soundRoomGreenLight = new THREE.PointLight(0x39ff14, 5.5, 24, 1.1);
+  soundRoomGreenLight.position.set(17.5, 4.6, -12.0);
+  scene.add(soundRoomGreenLight);
+
+  const soundRoomPurpleLight = new THREE.PointLight(0x9b00ff, 5.5, 24, 1.1);
+  soundRoomPurpleLight.position.set(17.5, 4.6, -16.0);
+  scene.add(soundRoomPurpleLight);
+
+  const soundRoomWallLight = new THREE.PointLight(0xebd8ff, 5.8, 22, 1.1);
+  soundRoomWallLight.position.set(21.2, 3.2, -14.0);
+  scene.add(soundRoomWallLight);
+
+  // Real 3D Speaker Wall + JBL Charge 3 + Eyeballs for Head & Bleeding Eyes Room
+  const meltingEyes = [];
+  gltfLoader.load(
+    './assets/models/eyeball.glb',
+    (gltf) => {
+      preparePS1Model(gltf.scene);
+
+      // Attach eyeballs into the distorted melting head in the back chamber
+      const sockets = [
+        { x: -0.21, y: 0.315, z: 0.385 },
+        { x: 0.21, y: 0.315, z: 0.385 },
+      ];
+      sockets.forEach((sock) => {
+        const eyeMesh = gltf.scene.clone(true);
+        eyeMesh.scale.setScalar(0.145);
+        const eyeWrap = new THREE.Group();
+        eyeWrap.position.set(sock.x, sock.y, sock.z);
+        eyeWrap.add(eyeMesh);
+        headGroup.add(eyeWrap);
+        meltingEyes.push(eyeWrap);
+      });
+
+      // Populate all 20 eyes in the Bleeding Eyes Room
+      bleedingEyes.forEach((entry) => {
+        entry.eyeballHolder.clear();
+        const eyeClone = gltf.scene.clone(true);
+        eyeClone.scale.setScalar(0.36);
+        entry.eyeballHolder.add(eyeClone);
+      });
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání eyeball.glb:', err)
+  );
+  const speakerWallAnim = new THREE.Group();
+  speakerWallAnim.position.set(23.95, 2.0, -14.0);
+  scene.add(speakerWallAnim);
+
+  let soundAssetsReady = 0;
+  const markSoundAssetReady = () => {
+    soundAssetsReady += 1;
+    if (soundAssetsReady === 2 && onNotify) {
+      onNotify('SOUND ROOM: JBL + DÝCHAJÍCÍ REPRÁKY');
+    }
+  };
+
+  gltfLoader.load(
+    './assets/models/speaker_wall.glb',
+    (gltf) => {
+      preparePS1Model(gltf.scene);
+      const holder = new THREE.Group();
+      gltf.scene.rotation.y = -Math.PI / 2;
+      holder.add(gltf.scene);
+      holder.updateMatrixWorld(true);
+
+      const rawBox = new THREE.Box3().setFromObject(holder);
+      const size = new THREE.Vector3();
+      rawBox.getSize(size);
+      holder.scale.set(
+        0.68 / Math.max(size.x, 0.001),
+        5.75 / Math.max(size.y, 0.001),
+        7.85 / Math.max(size.z, 0.001)
+      );
+      holder.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(holder);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      holder.position.set(
+        -scaledBox.max.x,
+        -2.0 - scaledBox.min.y,
+        -center.z
+      );
+
+      speakerWallAnim.add(holder);
+      markSoundAssetReady();
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání speaker_wall.glb:', err)
+  );
+
+  gltfLoader.load(
+    './assets/models/jbl_speaker.glb',
+    (gltf) => {
+      preparePS1Model(gltf.scene);
+      gltf.scene.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+      const size = new THREE.Vector3();
+      rawBox.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+      gltf.scene.scale.setScalar(1.35 / maxDim);
+      gltf.scene.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      gltf.scene.position.set(-center.x, -center.y, -center.z);
+      jblGroup.add(gltf.scene);
+      markSoundAssetReady();
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání jbl_speaker.glb:', err)
+  );
+
+  const soundOrigin = new THREE.Vector3(21.5, 1.5, -14);
+
+  // =========================================================
+  // 5. BREATHING CHAMBER (x = -6.5 to 6.5, z = -27.5 to -40.5)
+  // =========================================================
+  // Throat corridor connecting Main Ritual Chamber to Breathing Chamber (z = -24.0 to -27.5)
+  addBox(0, -0.25, -25.75, 5.0, 0.5, 3.5, carpetMat);
+  addBox(0, 4.65, -25.75, 5.0, 0.5, 3.5, concreteMat);
+  addBox(-2.75, 2.2, -25.75, 0.5, 4.9, 3.5, rustMat);
+  addBox(2.75, 2.2, -25.75, 0.5, 4.9, 3.5, rustMat);
+
+  const throatLight = new THREE.PointLight(0xb680ff, 4.2, 14, 1.2);
+  throatLight.position.set(0, 3.8, -25.75);
+  scene.add(throatLight);
+
+  const darkBackingMat = createPS1Material({
+    color: 0x100816,
+    map: createProceduralTexture('void', { size: 64, repeatX: 2, repeatY: 2 }),
+  });
+
+  // Solid outer chamber shell & floor so no void ever leaks through
+  addBox(0, -0.25, -34.0, 13.5, 0.5, 13.5, carpetMat);
+  addBox(0, 7.95, -34.0, 13.5, 0.5, 13.5, darkBackingMat);
+  addBox(0, 3.85, -40.8, 13.6, 8.2, 0.5, darkBackingMat);
+  addBox(-6.8, 3.85, -34.0, 0.5, 8.2, 13.6, darkBackingMat);
+  addBox(6.8, 3.85, -34.0, 0.5, 8.2, 13.6, darkBackingMat);
+  addBox(-4.625, 3.85, -27.25, 4.25, 8.2, 0.5, darkBackingMat);
+  addBox(4.625, 3.85, -27.25, 4.25, 8.2, 0.5, darkBackingMat);
+  addBox(0, 5.775, -27.25, 5.0, 4.35, 0.5, darkBackingMat);
+
+  // Subdivided audio-reactive breathing wall & ceiling membranes
+  const breathingWallMat = createBreathingWallMaterial();
+  function addBreathingPanel(w, h, segW, segH, x, y, z, rx, ry, rz) {
+    const panel = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h, segW, segH),
+      breathingWallMat
+    );
+    panel.position.set(x, y, z);
+    panel.rotation.set(rx, ry, rz);
+    scene.add(panel);
+    return panel;
+  }
+
+  addBreathingPanel(13.0, 7.6, 22, 16, 0, 3.8, -40.5, 0, 0, 0); // Back wall
+  addBreathingPanel(13.0, 7.6, 22, 16, -6.5, 3.8, -34.0, 0, Math.PI / 2, 0); // Left wall
+  addBreathingPanel(13.0, 7.6, 22, 16, 6.5, 3.8, -34.0, 0, -Math.PI / 2, 0); // Right wall
+  addBreathingPanel(13.0, 13.0, 20, 20, 0, 7.6, -34.0, Math.PI / 2, 0, 0); // Extra-high ceiling
+  addBreathingPanel(4.0, 7.6, 10, 16, -4.5, 3.8, -27.52, 0, Math.PI, 0); // Front-Left
+  addBreathingPanel(4.0, 7.6, 10, 16, 4.5, 3.8, -27.52, 0, Math.PI, 0); // Front-Right
+  addBreathingPanel(5.0, 4.0, 10, 8, 0, 5.6, -27.52, 0, Math.PI, 0); // Front-Top
+
+  // Organic rib pillars along side walls
+  const breathRibs = [];
+  for (const rz of [-30.5, -34.0, -37.5]) {
+    breathRibs.push(addBox(-6.32, 3.8, rz, 0.35, 7.6, 0.45, voidMat, false));
+    breathRibs.push(addBox(6.32, 3.8, rz, 0.35, 7.6, 0.45, voidMat, false));
+  }
+
+  // Center Speaker + Distorted Ugly Melting Head in Back Breathing Chamber (0, y, -34.0)
+  const centerSpeakerGroup = new THREE.Group();
+  centerSpeakerGroup.position.set(0, 0, -34.0);
+  scene.add(centerSpeakerGroup);
+
+  colliders.push({
+    minX: -0.7,
+    maxX: 0.7,
+    minY: 0,
+    maxY: 1.65,
+    minZ: -34.7,
+    maxZ: -33.3,
+  });
+
+  gltfLoader.load(
+    './assets/models/center_speaker.glb',
+    (gltf) => {
+      preparePS1Model(gltf.scene);
+      gltf.scene.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+      const size = new THREE.Vector3();
+      rawBox.getSize(size);
+      const scale = 1.55 / Math.max(size.y, 0.001);
+      gltf.scene.scale.setScalar(scale);
+      gltf.scene.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      gltf.scene.position.set(-center.x, -scaledBox.min.y, -center.z);
+      centerSpeakerGroup.add(gltf.scene);
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání center_speaker.glb:', err)
+  );
+
+  const puddleMat = createPS1Material({
+    color: 0x39ff14,
+    emissive: 0x22cc11,
+    emissiveIntensity: 0.85,
+    map: createProceduralTexture('toxic', { size: 32 }),
+  });
+  const altarPuddle = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.55, 1.65, 0.04, 12),
+    puddleMat
+  );
+  altarPuddle.position.set(0, 0.03, -34.0);
+  scene.add(altarPuddle);
+
+  const fleshTex = loadPS1Tex('./assets/textures/tex_biolum_flesh.png');
+  const ichorTex = loadPS1Tex('./assets/textures/tex_blood_ichor.png');
+
+  const headMat = createMeltingMaterial({
+    map: fleshTex,
+    color: 0xffe6f2,
+    emissive: 0x240638,
+    emissiveIntensity: 0.8,
+    meltScale: 0.95,
+  });
+
+  const slimeMat = createMeltingMaterial({
+    map: createProceduralTexture('toxic', { size: 32 }),
+    color: 0x6bff3b,
+    emissive: 0x22cc11,
+    emissiveIntensity: 0.9,
+    meltScale: 1.55,
+  });
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.75, -34.0);
+  scene.add(headGroup);
+
+  objLoader.load(
+    './assets/models/melting_head.obj',
+    (obj) => {
+      obj.traverse((child) => {
+        if (!child.isMesh) return;
+        if (!child.geometry.attributes.normal) {
+          child.geometry.computeVertexNormals();
+        }
+        child.material = headMat;
+      });
+      obj.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(obj);
+      const size = new THREE.Vector3();
+      rawBox.getSize(size);
+      const scale = 2.05 / Math.max(size.y, 0.001);
+      obj.scale.setScalar(scale);
+      obj.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(obj);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      obj.position.set(-center.x, -center.y, -center.z);
+      headGroup.add(obj);
+    },
+    undefined,
+    (err) => console.error('Chyba při načítání melting_head.obj:', err)
+  );
+
+  // Melting eye-slime streams hanging directly out of both eye sockets + jaw
+  const eyeStreams = [];
+  const streamGeo = new THREE.CylinderGeometry(0.065, 0.018, 0.72, 6, 6);
+  for (const [sx, sy, sz] of [
+    [-0.21, -0.02, 0.44],
+    [0.21, -0.02, 0.44],
+    [0.0, -0.58, 0.28],
+  ]) {
+    const stream = new THREE.Mesh(streamGeo, slimeMat);
+    stream.position.set(sx, sy, sz);
+    headGroup.add(stream);
+    eyeStreams.push(stream);
+  }
+
+  // Falling liquid drops from distorted head down onto the chamber puddle
+  const dropGeo = new THREE.OctahedronGeometry(0.052, 0);
+  const fallingDrops = [];
+  const dropSources = [
+    { x: -0.21, y: 0.2, z: 0.45 },
+    { x: 0.21, y: 0.2, z: 0.45 },
+    { x: 0.0, y: -0.55, z: 0.3 },
+  ];
+  for (let i = 0; i < 15; i++) {
+    const src = dropSources[i % dropSources.length];
+    const dropMesh = new THREE.Mesh(dropGeo, slimeMat);
+    dropMesh.scale.set(0.65, 2.0, 0.65);
+    scene.add(dropMesh);
+    fallingDrops.push({
+      mesh: dropMesh,
+      src,
+      y: 0.15 + (i / 15) * 2.5,
+      vy: 0.55 + (i % 4) * 0.25,
+    });
+  }
+
+  const breathingCoreLight = new THREE.PointLight(0x9b00ff, 6.2, 28, 1.1);
+  breathingCoreLight.position.set(0, 3.0, -34.0);
+  scene.add(breathingCoreLight);
+
+  const breathingRimLight = new THREE.PointLight(0x39ff14, 4.6, 26, 1.1);
+  breathingRimLight.position.set(0, 6.2, -38.5);
+  scene.add(breathingRimLight);
+
+  // Dark green lightning bolts crackling everywhere around the distorted head & walls
+  const BOLT_ANCHORS = [
+    [0, 2.75, -34.0, -6.1, 4.8, -31.0],
+    [0, 2.75, -34.0, 6.1, 5.0, -32.2],
+    [0, 2.75, -34.0, -5.8, 1.5, -37.2],
+    [0, 2.75, -34.0, 5.9, 1.7, -36.8],
+    [0, 2.75, -34.0, -2.8, 6.8, -40.0],
+    [0, 2.75, -34.0, 3.0, 6.7, -40.0],
+    [-4.2, 6.8, -30.5, -5.9, 0.4, -38.5],
+    [4.2, 6.8, -30.5, 5.9, 0.4, -38.5],
+  ];
+  const boltSegs = 8;
+  const darkBoltMatA = new THREE.LineBasicMaterial({
+    color: 0x0b7a14,
+    transparent: true,
+    opacity: 0.0,
+  });
+  const darkBoltMatB = new THREE.LineBasicMaterial({
+    color: 0x15a824,
+    transparent: true,
+    opacity: 0.0,
+  });
+  const darkGreenBolts = BOLT_ANCHORS.map((anchors, idx) => {
+    const positions = new Float32Array(boltSegs * 2 * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = idx % 2 === 0 ? darkBoltMatA : darkBoltMatB;
+    const line = new THREE.LineSegments(geo, mat);
+    scene.add(line);
+    return { line, anchors, positions };
+  });
+
+  function regenerateDarkBolts() {
+    for (const bolt of darkGreenBolts) {
+      const [x0, y0, z0, x1, y1, z1] = bolt.anchors;
+      let px = x0;
+      let py = y0;
+      let pz = z0;
+      for (let s = 1; s <= boltSegs; s++) {
+        const t = s / boltSegs;
+        const jit = s === boltSegs ? 0 : 0.75 * Math.sin(t * Math.PI);
+        const nx = x0 + (x1 - x0) * t + (Math.random() - 0.5) * jit;
+        const ny = y0 + (y1 - y0) * t + (Math.random() - 0.5) * jit;
+        const nz = z0 + (z1 - z0) * t + (Math.random() - 0.5) * jit;
+        const off = (s - 1) * 6;
+        bolt.positions[off] = px;
+        bolt.positions[off + 1] = py;
+        bolt.positions[off + 2] = pz;
+        bolt.positions[off + 3] = nx;
+        bolt.positions[off + 4] = ny;
+        bolt.positions[off + 5] = nz;
+        px = nx;
+        py = ny;
+        pz = nz;
+      }
+      bolt.line.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+  regenerateDarkBolts();
+
+  const darkGreenLightningLight = new THREE.PointLight(0x0b7a14, 0.0, 30, 1.0);
+  darkGreenLightningLight.position.set(0, 5.6, -35.5);
+  scene.add(darkGreenLightningLight);
+
+  // =========================================================
+  // 6. 3-LEVEL PROGRESSIVE DOOR GATES
+  // =========================================================
+  const gateEyesMat = new THREE.MeshBasicMaterial({
+    color: 0xff1144,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const gateEyesMesh = addBox(-12.25, 1.6, -14.0, 0.16, 3.2, 6.0, gateEyesMat, false);
+  const gateEyesCollider = {
+    minX: -12.5,
+    maxX: -12.0,
+    minY: 0,
+    maxY: 3.3,
+    minZ: -17.0,
+    maxZ: -11.0,
+  };
+  colliders.push(gateEyesCollider);
+
+  const gateBackMat = new THREE.MeshBasicMaterial({
+    color: 0x0fa820,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const gateBackMesh = addBox(0, 1.8, -24.25, 5.0, 3.6, 0.16, gateBackMat, false);
+  const gateBackCollider = {
+    minX: -2.6,
+    maxX: 2.6,
+    minY: 0,
+    maxY: 3.6,
+    minZ: -24.5,
+    maxZ: -24.0,
+  };
+  colliders.push(gateBackCollider);
+
+  let unlockedLevel = 1;
+  function setUnlockedLevel(level) {
+    unlockedLevel = level;
+    const eyesOpen = level >= 2;
+    gateEyesMesh.visible = !eyesOpen;
+    gateEyesCollider.minY = eyesOpen ? -99 : 0;
+    gateEyesCollider.maxY = eyesOpen ? -99 : 3.3;
+
+    const backOpen = level >= 3;
+    gateBackMesh.visible = !backOpen;
+    gateBackCollider.minY = backOpen ? -99 : 0;
+    gateBackCollider.maxY = backOpen ? -99 : 3.6;
+  }
+  setUnlockedLevel(1);
+
+  const eyesSoundOrigin = new THREE.Vector3(-18.0, 2.0, -14.0);
+  const breathingSoundOrigin = new THREE.Vector3(0, 2.0, -34.0);
+
+  // =========================================================
+  // INTERACTABLES & RITUAL STATE
+  // =========================================================
+  let ritualMode = 0; // 0 = toxic green, 1 = deep purple void
+  let jitterBoostTimer = 0;
+
+  const messages = [
+    'SIGNÁL PŘEPNUT: TOXIC CORE [F-MIN]',
+    'SIGNÁL PŘEPNUT: PURPLE VOID [GLITCH]',
+  ];
+
+  interactables.push({
+    position: new THREE.Vector3(0, 1.8, -14),
+    radius: 3.4,
+    prompt: '[E] DOTKNOUT SE POPELNICE',
+    onInteract: ({ setStatusMessage }) => {
+      ritualMode = 1 - ritualMode;
+      jitterBoostTimer = 1.1;
+
+      if (ritualMode === 1) {
+        scene.fog.color.setHex(0x160224);
+        scene.background.setHex(0x0c0114);
+        chamberLight.color.setHex(0x9b00ff);
+        binLight.color.setHex(0xd6a8ff);
+        headMat.map = ichorTex;
+        headMat.emissive.setHex(0x360842);
+        slimeMat.color.setHex(0xc04dff);
+        slimeMat.emissive.setHex(0x9b00ff);
+        puddleMat.color.setHex(0x9b00ff);
+        puddleMat.emissive.setHex(0x7a00cc);
+      } else {
+        scene.fog.color.setHex(0x090310);
+        scene.background.setHex(0x050208);
+        chamberLight.color.setHex(0x39ff14);
+        binLight.color.setHex(0xffffff);
+        headMat.map = fleshTex;
+        headMat.emissive.setHex(0x240638);
+        slimeMat.color.setHex(0x6bff3b);
+        slimeMat.emissive.setHex(0x22cc11);
+        puddleMat.color.setHex(0x39ff14);
+        puddleMat.emissive.setHex(0x22cc11);
+      }
+      headMat.needsUpdate = true;
+
+      if (setStatusMessage) {
+        setStatusMessage(messages[ritualMode]);
+      }
+    },
+  });
+
+  interactables.push({
+    position: new THREE.Vector3(19.2, 1.2, -14),
+    radius: 3.2,
+    prompt: '[E] PLAY / PAUSE HUDBA',
+    onInteract: ({ onToggleMusic }) => {
+      if (onToggleMusic) {
+        onToggleMusic();
+      }
+    },
+  });
+
+  interactables.push({
+    position: new THREE.Vector3(0, 1.4, -34.0),
+    radius: 3.2,
+    prompt: '[E] PŘEPNOUT AUDIO AUTOMATIZACI ZDÍ',
+    onInteract: ({ onCycleBreathMode }) => {
+      if (onCycleBreathMode) {
+        onCycleBreathMode();
+      }
+    },
+  });
+
+  interactables.push({
+    position: new THREE.Vector3(-11.2, 1.6, -14.0),
+    radius: 2.8,
+    requiredLevel: 2,
+    prompt: '[E] ZAMČENO — DOHRÁT TRACK 1',
+    onInteract: ({ onGateInteract }) => {
+      if (onGateInteract) {
+        onGateInteract(2);
+      }
+    },
+  });
+
+  interactables.push({
+    position: new THREE.Vector3(0, 1.8, -23.2),
+    radius: 2.8,
+    requiredLevel: 3,
+    prompt: '[E] ZAMČENO — DOHRÁT TRACK 2',
+    onInteract: ({ onGateInteract }) => {
+      if (onGateInteract) {
+        onGateInteract(3);
+      }
+    },
+  });
+
+  let breathClock = 0;
+  let breathPhase = 0;
+  let smoothDrive = 0;
+  let smoothMid = 0;
+  let smoothHigh = 0;
+  let smoothPunch = 0;
+
+  let currentFov = 75;
+  let roomBlend = 0.55;
+  let flashLevel = 0;
+  let flashCooldown = 0;
+  let darkBoltFlash = 0;
+  let bassAvg = 0.25;
+  let energyAvg = 0.2;
+  let smoothSubDistort = 0;
+  let smoothHeadScale = 1.0;
+  let flashColorIdx = 0;
+  let prevLfoCrest = false;
+  let lfoCrestCount = 0;
+
+  const FLASH_COLORS = [0xf2f2f2, 0x39ff14, 0x9b00ff];
+  const DARK_GREEN_FLASH_COLORS = [0x065c0e, 0x0e8c18, 0x14b824, 0x044009];
+  const purpleCol = new THREE.Color(0x9b00ff);
+  const greenCol = new THREE.Color(0x39ff14);
+
+  /**
+   * Per-frame scene animation & audio-reactive lighting.
+   */
+  function update(
+    time,
+    dt,
+    audioInput,
+    engine,
+    baseJitter,
+    breathConfig = {
+      mode: 'auto',
+      depth: 1.15,
+      speed: 1.0,
+      smooth: 0.7,
+      fovAmount: 1.0,
+      shakeAmount: 1.0,
+      flashAmount: 1.0,
+      distortAmount: 1.15,
+    },
+    playerPos = null
+  ) {
+    const bands =
+      typeof audioInput === 'number'
+        ? {
+            bass: audioInput,
+            mid: audioInput * 0.5,
+            high: 0,
+            energy: audioInput,
+            punch: 0,
+          }
+        : audioInput || { bass: 0, mid: 0, high: 0, energy: 0, punch: 0 };
+
+    const bass = bands.bass ?? 0;
+    const energy = bands.energy ?? bass;
+    const sub = bands.sub ?? bass;
+    const kickHit = bands.kickTransient ?? 0;
+    const dropTransient = Math.max(bands.transient ?? 0, bands.punch ?? 0, kickHit);
+
+    energyAvg += (energy - energyAvg) * (1.0 - Math.exp(-dt * 0.8));
+    const isDropSurge = energy > Math.max(0.34, energyAvg * 1.06);
+    const isSubDrop = isDropSurge && (sub > 0.24 || dropTransient > 0.28);
+
+    // Front Main Hall: Glowing White Trash Bin + 20-80 Hz Green/Purple Drop Flash
+    whiteBinGroup.rotation.y += dt * (0.9 + sub * 4.5);
+    whiteBinGroup.position.y = 1.9 + Math.sin(time * 2.1) * 0.1 + sub * 0.22;
+    whiteBinGroup.scale.setScalar(1.0 + sub * 0.34 + dropTransient * 0.24);
+    whiteBinMat.emissiveIntensity = 0.82 + sub * 0.95 + dropTransient * 0.55;
+    binLight.intensity = 4.6 + sub * 5.0 + dropTransient * 3.0;
+
+    if (isSubDrop) {
+      const strobeA = Math.sin(time * (14.0 + sub * 24.0)) > 0;
+      chamberLight.color.copy(strobeA ? greenCol : purpleCol);
+      hallFillA.color.copy(strobeA ? purpleCol : greenCol);
+      hallFillB.color.copy(strobeA ? greenCol : purpleCol);
+      chamberLight.intensity = 6.2 + sub * 11.5 + dropTransient * 5.5;
+      hallFillA.intensity = 4.2 + sub * 7.5;
+      hallFillB.intensity = 4.2 + sub * 7.5;
+    } else {
+      chamberLight.color.copy(ritualMode === 1 ? purpleCol : greenCol);
+      hallFillA.color.copy(purpleCol);
+      hallFillB.color.copy(greenCol);
+      chamberLight.intensity = 6.2 + sub * 5.5;
+      hallFillA.intensity = 3.8 + sub * 2.5;
+      hallFillB.intensity = 3.8 + sub * 2.5;
+    }
+
+    // Left Bleeding Eyes Room: Eyelids snap open to 20-80 Hz sub-bass & bleed underneath
+    eyeRoomRedLight.intensity = 4.8 + sub * 9.5 + dropTransient * 4.0;
+    eyeRoomPurpleLight.intensity = 4.0 + sub * 6.5;
+    for (const entry of bleedingEyes) {
+      const openAmt = THREE.MathUtils.clamp(
+        0.08 + sub * 1.15 + dropTransient * 0.45,
+        0.05,
+        1.0
+      );
+      entry.upperLid.rotation.x = THREE.MathUtils.lerp(0.68, -0.58, openAmt);
+      entry.lowerLid.rotation.x = THREE.MathUtils.lerp(-0.68, 0.58, openAmt);
+      const eyeScale = 1.0 + sub * 0.22 + dropTransient * 0.16;
+      entry.eyeballHolder.scale.setScalar(eyeScale);
+      entry.eyeballHolder.rotation.y =
+        Math.sin(time * 5.5 + entry.phase) * 0.18 * (0.3 + sub);
+      entry.eyeballHolder.rotation.x =
+        Math.cos(time * 4.2 + entry.phase) * 0.12 * (0.3 + sub);
+    }
+    for (const stream of bloodStreams) {
+      stream.scale.set(
+        1.0 + sub * 0.25,
+        0.85 + sub * 0.85 + dropTransient * 0.7,
+        1.0 + sub * 0.25
+      );
+    }
+    const bloodFallSpeed = 1.0 + sub * 2.4 + dropTransient * 2.0;
+    for (const bd of bloodDrops) {
+      bd.vy += 2.8 * bloodFallSpeed * dt;
+      bd.y -= bd.vy * dt;
+      if (bd.y <= 0.03) {
+        bd.y = bd.topY;
+        bd.vy = 0.45 + Math.random() * 0.45;
+      }
+      bd.mesh.position.set(bd.x, bd.y, bd.z);
+    }
+
+    // Back Chamber Centerpiece: Bass Speaker + Distorted Ugly Melting Head
+    meltingUniforms.uMeltTime.value = time;
+    meltingUniforms.uMeltAmount.value = 0.95 + sub * 0.65;
+    meltingUniforms.uMeltBass.value = Math.max(sub, bass * 0.85);
+    meltingUniforms.uMeltPunch.value = dropTransient;
+
+    const spkScaleXZ = 1.0 + sub * 0.24 + dropTransient * 0.25;
+    const spkScaleY = 1.0 + sub * 0.16 + dropTransient * 0.18;
+    centerSpeakerGroup.scale.set(spkScaleXZ, spkScaleY, spkScaleXZ);
+    centerSpeakerGroup.rotation.y = Math.sin(time * 0.9) * 0.12 * (0.4 + sub);
+
+    const targetHeadScale =
+      1.0 +
+      sub * 0.28 +
+      (isDropSurge ? sub * 0.5 + dropTransient * 0.6 : dropTransient * 0.25);
+    const headRate = targetHeadScale > smoothHeadScale ? 24.0 : 9.0;
+    smoothHeadScale +=
+      (targetHeadScale - smoothHeadScale) * (1.0 - Math.exp(-dt * headRate));
+
+    headGroup.scale.set(
+      smoothHeadScale * (1.0 + Math.sin(time * 9.0) * 0.06 * sub),
+      smoothHeadScale * (1.0 + Math.cos(time * 7.5) * 0.05 * sub),
+      smoothHeadScale
+    );
+    headGroup.rotation.y = Math.sin(time * 0.75) * 0.36;
+    headGroup.rotation.x = Math.sin(time * 1.25) * 0.12;
+    headGroup.rotation.z = Math.cos(time * 5.0) * 0.09 * sub;
+    headGroup.position.y =
+      2.75 + Math.sin(time * 1.8) * 0.1 + sub * 0.24;
+
+    for (let i = 0; i < meltingEyes.length; i++) {
+      const eyeWrap = meltingEyes[i];
+      const twitch = Math.sin(time * 7.5 + i * 2.3) * 0.1 * dropTransient;
+      eyeWrap.scale.set(
+        1.0 + sub * 0.16,
+        1.08 + sub * 0.75 + dropTransient * 0.85,
+        1.0 + sub * 0.4 + dropTransient * 0.3
+      );
+      eyeWrap.position.y = 0.315 - (sub * 0.05 + dropTransient * 0.06);
+      eyeWrap.rotation.y = twitch;
+    }
+
+    for (const stream of eyeStreams) {
+      stream.scale.set(
+        1.0 + sub * 0.18,
+        1.0 + sub * 0.55 + dropTransient * 0.9,
+        1.0 + sub * 0.18
+      );
+    }
+
+    const puddleScale = 1.0 + sub * 0.28 + dropTransient * 0.35;
+    altarPuddle.scale.set(puddleScale, 1.0, puddleScale);
+
+    const dropSpeedBoost = 1.0 + sub * 2.0 + dropTransient * 2.5;
+    const headY = headGroup.position.y;
+    const cosY = Math.cos(headGroup.rotation.y);
+    const sinY = Math.sin(headGroup.rotation.y);
+    for (const d of fallingDrops) {
+      d.vy += 2.6 * dropSpeedBoost * dt;
+      d.y -= d.vy * dt;
+      if (d.y <= 0.05) {
+        d.y = headY + d.src.y * smoothHeadScale;
+        d.vy = 0.45 + Math.random() * 0.35;
+      }
+      const lx = d.src.x * smoothHeadScale;
+      const lz = d.src.z * smoothHeadScale;
+      d.mesh.position.set(
+        lx * cosY + lz * sinY,
+        d.y,
+        -34.0 + (-lx * sinY + lz * cosY)
+      );
+    }
+
+    // Sound Room: JBL Speaker Centerpiece + Dramatic Breathing Speaker Wall (20-80 Hz)
+    soundRoomGreenLight.intensity = 4.8 + sub * 9.5 + kickHit * 4.0;
+    soundRoomPurpleLight.intensity = 4.8 + sub * 9.5 + kickHit * 4.0;
+
+    const jblScale = 1.0 + sub * 0.65 + kickHit * 0.45;
+    jblGroup.scale.setScalar(jblScale);
+    jblGroup.rotation.y += dt * (0.45 + sub * 2.2);
+    jblGroup.position.y = 1.15 + Math.sin(time * 2.4) * 0.05 + sub * 0.14;
+
+    const wallBreath = 0.28 * (0.5 + 0.5 * Math.sin(breathPhase));
+    speakerWallAnim.scale.x =
+      1.0 + wallBreath + sub * 1.55 + kickHit * 0.95;
+    speakerWallAnim.scale.z = 1.0 + sub * 0.04;
+    soundRoomWallLight.intensity = 5.0 + sub * 6.5 + kickHit * 5.0;
+
+    // Breathing Chamber audio automation (surge gated on drop transients)
+
+    const mode = breathConfig.mode || 'auto';
+    let targetDrive = bass;
+    let targetMid = bands.mid ?? 0;
+    let targetHigh = bands.high ?? 0;
+    let targetPunch = bands.punch ?? 0;
+
+    if (mode === 'auto') {
+      targetDrive = Math.min(1.0, bass * 0.7 + energy * 0.3);
+    } else if (mode === 'bass') {
+      targetDrive = bass;
+      targetMid = (bands.mid ?? 0) * 0.35;
+      targetHigh = (bands.high ?? 0) * 0.25;
+    } else if (mode === 'mid') {
+      targetDrive = bands.mid ?? 0;
+      targetMid = bands.mid ?? 0;
+    } else if (mode === 'high') {
+      targetDrive = Math.min(1.0, (bands.high ?? 0) * 1.25);
+      targetHigh = Math.min(1.0, (bands.high ?? 0) * 1.4);
+      targetMid = (bands.mid ?? 0) * 0.5;
+    } else if (mode === 'lfo') {
+      const lfoWave = 0.5 + 0.5 * Math.sin(breathClock * 1.4);
+      targetDrive = 0.2 + lfoWave * 0.6;
+      targetMid = 0.25 + (0.5 + 0.5 * Math.cos(breathClock * 0.9)) * 0.4;
+      targetHigh = 0.15;
+      targetPunch = Math.pow(lfoWave, 4.0) * 0.5;
+    }
+
+    if (mode !== 'lfo') {
+      targetPunch = Math.min(
+        1.4,
+        dropTransient * (isDropSurge ? 1.65 : 0.85)
+      );
+    }
+
+    const alpha = 1.0 - Math.exp(-dt * (2.5 + (1.0 - breathConfig.smooth) * 26.0));
+    smoothDrive += (targetDrive - smoothDrive) * alpha;
+    smoothMid += (targetMid - smoothMid) * alpha;
+    smoothHigh += (targetHigh - smoothHigh) * alpha;
+    smoothPunch += (targetPunch - smoothPunch) * alpha;
+
+    breathClock += dt * breathConfig.speed;
+    breathPhase += dt * breathConfig.speed * (1.15 + smoothDrive * 1.6);
+
+    breathingUniforms.uBreathTime.value = breathClock;
+    breathingUniforms.uBreathPhase.value = breathPhase;
+    breathingUniforms.uBreathDepth.value = breathConfig.depth;
+    breathingUniforms.uAudioDrive.value = smoothDrive;
+    breathingUniforms.uAudioMid.value = smoothMid;
+    breathingUniforms.uAudioHigh.value = smoothHigh;
+    breathingUniforms.uAudioPunch.value = smoothPunch;
+
+    // Pulse chamber lights with breathing walls
+    const coreMix = Math.min(1.0, smoothDrive * 0.85 + smoothPunch * 0.5);
+    for (const rib of breathRibs) {
+      rib.scale.x = 1.0 + smoothDrive * 0.65 + smoothPunch * 0.35;
+    }
+
+    breathingCoreLight.color.lerpColors(purpleCol, greenCol, coreMix * 0.8);
+    breathingCoreLight.intensity = 5.4 + smoothDrive * 6.5 + smoothPunch * 3.5;
+    breathingRimLight.intensity = 3.8 + smoothMid * 5.0 + smoothDrive * 3.0;
+
+    // Creepy corridor lamp flicker
+    const flicker =
+      Math.sin(time * 19.0) * Math.sin(time * 4.7) > 0.76 ? 0.25 : 1.0;
+    corridorLight.intensity = 5.5 * flicker;
+    corridorLamp.material.emissiveIntensity = 0.9 * flicker;
+
+    // Audio-reactive Camera FOV, Bass Shake, Drop-Transient Flash & Sub-Bass Distortion
+    const inBreathingRoom =
+      playerPos && playerPos.z < -26.5 && Math.abs(playerPos.x) < 7.5;
+    const targetRoom = inBreathingRoom ? 1.0 : 0.55;
+    roomBlend += (targetRoom - roomBlend) * (1.0 - Math.exp(-dt * 4.0));
+
+    const fovAmount = breathConfig.fovAmount ?? 1.0;
+    const shakeAmount = breathConfig.shakeAmount ?? 1.0;
+    const flashAmount = breathConfig.flashAmount ?? 1.0;
+    const distortAmount = breathConfig.distortAmount ?? 0.45;
+
+    // Camera FOV breathing + bass rush
+    const targetFov = THREE.MathUtils.clamp(
+      75 +
+        (Math.sin(breathPhase) * 2.4 + smoothDrive * 9.0 + smoothPunch * 7.5) *
+          fovAmount *
+          roomBlend,
+      62,
+      102
+    );
+    currentFov += (targetFov - currentFov) * (1.0 - Math.exp(-dt * 12.0));
+
+    // Bass camera shake
+    let shakeSource = 0;
+    if (mode === 'lfo') {
+      shakeSource = Math.max(0, smoothDrive - 0.45) * 0.9 + smoothPunch * 0.8;
+    } else {
+      const bassOver = Math.max(0, bass - 0.22) / 0.78;
+      shakeSource =
+        bassOver * bassOver * 0.7 +
+        dropTransient * 1.05 +
+        smoothDrive * 0.2;
+    }
+    const shake = Math.min(2.2, shakeSource * shakeAmount * roomBlend);
+
+    // Kick-transient-only strobe flash + Dark Green Lightning in Back Head Chamber
+    bassAvg += (bass - bassAvg) * (1.0 - Math.exp(-dt * 1.2));
+    flashCooldown = Math.max(0, flashCooldown - dt);
+
+    let triggerFlash = false;
+    if (mode === 'lfo') {
+      const isCrest = Math.sin(breathPhase) > 0.94;
+      if (isCrest && !prevLfoCrest) {
+        lfoCrestCount += 1;
+        if (lfoCrestCount % 2 === 0 && flashCooldown <= 0 && flashAmount > 0.01) {
+          triggerFlash = true;
+        }
+      }
+      prevLfoCrest = isCrest;
+    } else {
+      prevLfoCrest = false;
+      const kickEnergy = bands.kick ?? bass;
+      const hit =
+        kickHit > 0.42 && kickEnergy > Math.max(0.45, bassAvg * 1.08);
+      triggerFlash = hit && flashCooldown <= 0 && flashAmount > 0.01;
+    }
+
+    if (triggerFlash) {
+      flashLevel = Math.min(
+        1.0,
+        (0.58 + kickHit * 0.55) * flashAmount * roomBlend
+      );
+      const palette = inBreathingRoom ? DARK_GREEN_FLASH_COLORS : FLASH_COLORS;
+      engine.setPostParam(
+        'flashColor',
+        palette[flashColorIdx % palette.length]
+      );
+      flashColorIdx += 1;
+      flashCooldown = 0.24 + Math.random() * 0.22;
+      jitterBoostTimer = Math.max(jitterBoostTimer, 0.14);
+
+      regenerateDarkBolts();
+      darkBoltFlash = 1.0;
+    } else if (inBreathingRoom && kickHit > 0.5 && darkBoltFlash < 0.25) {
+      regenerateDarkBolts();
+      darkBoltFlash = 0.85;
+    }
+
+    darkBoltFlash *= Math.exp(-dt * 15.0);
+    if (darkBoltFlash < 0.01) darkBoltFlash = 0;
+    darkBoltMatA.opacity = darkBoltFlash;
+    darkBoltMatB.opacity = darkBoltFlash * 0.9;
+    darkGreenLightningLight.intensity = darkBoltFlash * 18.0;
+
+    if (gateEyesMesh.visible) {
+      gateEyesMat.opacity = 0.35 + 0.2 * Math.sin(time * 6.0) + sub * 0.2;
+    }
+    if (gateBackMesh.visible) {
+      gateBackMat.opacity = 0.35 + 0.2 * Math.cos(time * 6.0) + sub * 0.2;
+    }
+
+    flashLevel *= Math.exp(-dt * 18.0);
+    if (flashLevel < 0.005) flashLevel = 0;
+    engine.setPostParam('flash', flashLevel);
+
+    // Global sub-bass environment & post distortion (strictly gated on heavy drops; off at 0)
+    let targetSubDistort = 0;
+    if (distortAmount > 0.005) {
+      if (mode === 'lfo') {
+        targetSubDistort = Math.max(0, smoothDrive - 0.55) * 0.9 * distortAmount;
+      } else if (isDropSurge && (sub > 0.42 || dropTransient > 0.32)) {
+        const subOver = Math.max(0, sub - 0.42) / 0.58;
+        targetSubDistort = Math.min(
+          1.2,
+          (subOver * subOver * 0.85 + dropTransient * 0.5) * distortAmount
+        );
+      }
+    }
+    const distortRate = targetSubDistort > smoothSubDistort ? 22.0 : 6.5;
+    smoothSubDistort +=
+      (targetSubDistort - smoothSubDistort) * (1.0 - Math.exp(-dt * distortRate));
+    engine.setPostParam('subDistort', smoothSubDistort);
+
+    // Temporary ritual / drop glitch jitter burst + sub-bass vertex wobble (respects 0 jitter)
+    let finalJitter = baseJitter > 0.01 ? baseJitter + smoothSubDistort * 0.55 : 0;
+    if (jitterBoostTimer > 0) {
+      jitterBoostTimer = Math.max(0, jitterBoostTimer - dt);
+      if (baseJitter > 0.01) {
+        finalJitter += jitterBoostTimer * 1.2;
+      }
+    }
+    engine.setPostParam('jitter', Math.min(2.5, finalJitter));
+
+    return { fov: currentFov, shake, flash: flashLevel };
+  }
+
+  return {
+    colliders,
+    interactables,
+    soundOrigin,
+    soundOrigins: [soundOrigin, breathingSoundOrigin, eyesSoundOrigin],
+    setUnlockedLevel,
+    update,
+  };
+}
