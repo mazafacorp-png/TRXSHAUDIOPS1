@@ -1091,7 +1091,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
   function getPlayerRoom(pos) {
     if (!pos) return 'hall';
     if (pos.z > 80) return 'warp';
-    if (pos.z < -205) return 'spitfire';
+    if (pos.z < -260) return 'city';
     if (pos.z < -85) return 'winter';
     if (pos.x > 13.3 && pos.z < -9.5 && pos.z > -18.5) return 'sound';
     if (pos.x < -13.3 && pos.z < -9.5 && pos.z > -18.5) return 'eyes';
@@ -1102,27 +1102,11 @@ export function buildLiminalDemo(scene, onNotify = null) {
   }
 
   // =========================================================
-  // 7. 12 DANCING BLEEDING-EYE KIZUNA AVATARS (2 SIDE-BY-SIDE PER ROOM)
+  // 7. 1 DANCING BLEEDING-EYE KIZUNA AVATAR (LVL 1 SOUND ROOM ONLY)
   // =========================================================
   const KIZUNA_PLACEMENTS = [
-    // Main Hall: 2x centered behind white bin
-    { x: -0.92, y: 0.0, z: -19.2, rotY: 0.0, style: 0, phase: 0.0 },
-    { x: 0.92, y: 0.0, z: -19.2, rotY: 0.0, style: 0, phase: 0.7 },
-    // Sound Room: 2x standing side-by-side on widened plinth
-    { x: 19.2, y: 0.5, z: -14.85, rotY: -Math.PI / 2, style: 1, phase: 1.4 },
-    { x: 19.2, y: 0.5, z: -13.15, rotY: -Math.PI / 2, style: 1, phase: 2.1 },
-    // Eyes Room: 2x clear of west speaker wall
-    { x: -21.5, y: 0.0, z: -14.85, rotY: Math.PI / 2, style: 2, phase: 2.8 },
-    { x: -21.5, y: 0.0, z: -13.15, rotY: Math.PI / 2, style: 2, phase: 3.5 },
-    // Back Chamber: 2x clear of back speaker wall
-    { x: -0.92, y: 0.0, z: -37.5, rotY: 0.0, style: 3, phase: 4.1 },
-    { x: 0.92, y: 0.0, z: -37.5, rotY: 0.0, style: 3, phase: 4.8 },
-    // Ophanim Crypt: 2x centered behind rings
-    { x: -19.0, y: 0.0, z: -34.88, rotY: Math.PI / 2, style: 0, phase: 5.2 },
-    { x: -19.0, y: 0.0, z: -33.12, rotY: Math.PI / 2, style: 0, phase: 5.9 },
-    // Baile Vault: 2x centered behind alien knot
-    { x: 19.0, y: 0.0, z: -34.88, rotY: -Math.PI / 2, style: 1, phase: 0.7 },
-    { x: 19.0, y: 0.0, z: -33.12, rotY: -Math.PI / 2, style: 1, phase: 1.4 },
+    // LVL 1 (Sound Room): 1x centered on plinth (no Kizuna in any other room)
+    { x: 19.2, y: 0.5, z: -14.0, rotY: -Math.PI / 2, style: 1, phase: 0.0 },
   ];
   const kizunaAvatars = [];
   const kizunaPuddles = [];
@@ -1333,7 +1317,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
   const WARP_SPAWN = new THREE.Vector3(0, 0.05, 140.0);
   const HALL_SPAWN = new THREE.Vector3(0, 0.05, -6.2);
   const WINTER_SPAWN = new THREE.Vector3(0, 0.25, -132.0);
-  const SPITFIRE_SPAWN = new THREE.Vector3(0, 0.25, -242.0);
+  const CITY_SPAWN = new THREE.Vector3(0, 0.15, -380.0);
 
   const warpSoundOrigin = new THREE.Vector3(0, 2.5, 140.0);
   const eyesSoundOrigin = new THREE.Vector3(-18.0, 2.0, -14.0);
@@ -1341,7 +1325,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
   const ophanimSoundOrigin = new THREE.Vector3(-13.8, 2.5, -34.0);
   const baileSoundOrigin = new THREE.Vector3(13.8, 2.5, -34.0);
   const winterSoundOrigin = new THREE.Vector3(0, 2.0, -140.0);
-  const spitfireSoundOrigin = new THREE.Vector3(0, 3.0, -260.0);
+  const citySoundOrigin = new THREE.Vector3(0, 3.0, -385.0);
 
   // =========================================================
   // 8. SCATTERED 3D MONEY STACKS (money.glb ACROSS ALL ROOMS)
@@ -1461,137 +1445,61 @@ export function buildLiminalDemo(scene, onNotify = null) {
   scene.add(snowPoints);
 
   // =========================================================
-  // 10. LEVEL 6: SPITFIRE CREEPY DREAMY 808 SUB-BASS ABYSS (0, 0, -260)
+  // 10. LEVEL 6: EMPTY RAINY NIGHT CITY (0, 0, -400)
   // =========================================================
-  const obsidianFloorMat = createPS1Material({
-    color: 0x0b0414,
-    emissive: 0x1a0033,
-    emissiveIntensity: 0.55,
-  });
-  addBox(0, -0.25, -260.0, 84, 0.5, 84, obsidianFloorMat);
-  colliders.push({ minX: -41, maxX: -39, minY: 0, maxY: 14, minZ: -301, maxZ: -219 });
-  colliders.push({ minX: 39, maxX: 41, minY: 0, maxY: 14, minZ: -301, maxZ: -219 });
-  colliders.push({ minX: -41, maxX: 41, minY: 0, maxY: 14, minZ: -222, maxZ: -220 });
-  colliders.push({ minX: -41, maxX: 41, minY: 0, maxY: 14, minZ: -300, maxZ: -298 });
+  // Flat road collider & boulevard perimeter boundaries along the empty city avenue
+  colliders.push({ minX: -12.5, maxX: 12.5, minY: -0.5, maxY: 0.0, minZ: -490, maxZ: -310 });
+  colliders.push({ minX: -13.0, maxX: -12.5, minY: 0, maxY: 20, minZ: -490, maxZ: -310 });
+  colliders.push({ minX: 12.5, maxX: 13.0, minY: 0, maxY: 20, minZ: -490, maxZ: -310 });
+  colliders.push({ minX: -12.5, maxX: 12.5, minY: 0, maxY: 20, minZ: -310.5, maxZ: -309.5 });
+  colliders.push({ minX: -12.5, maxX: 12.5, minY: 0, maxY: 20, minZ: -490.5, maxZ: -489.5 });
 
-  const spitfireCoreGroup = new THREE.Group();
-  spitfireCoreGroup.position.set(0, 4.4, -260.0);
-  scene.add(spitfireCoreGroup);
-
-  const spitfireJellyMat = createMeltingMaterial(fleshTex, {
-    color: 0x26083a,
-    emissive: 0x8800ff,
-    emissiveIntensity: 0.85,
-  });
-  objLoader.load(
-    './assets/models/abyssal_jellyfish.obj',
-    (obj) => {
-      obj.traverse((c) => {
-        if (!c.isMesh) return;
-        if (!c.geometry.attributes.normal) c.geometry.computeVertexNormals();
-        c.material = spitfireJellyMat;
+  gltfLoader.load(
+    './assets/models/empty_city.glb',
+    (gltf) => {
+      preparePS1Model(gltf.scene);
+      gltf.scene.traverse((child) => {
+        if (!child.isMesh) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          if (!m) continue;
+          m.side = THREE.DoubleSide;
+          m.needsUpdate = true;
+        }
       });
-      obj.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(obj);
-      const sz = new THREE.Vector3();
-      b.getSize(sz);
-      obj.scale.setScalar(7.6 / Math.max(sz.x, sz.y, sz.z, 0.001));
-      obj.updateMatrixWorld(true);
-      const sb = new THREE.Box3().setFromObject(obj);
-      const ct = new THREE.Vector3();
-      sb.getCenter(ct);
-      obj.position.set(-ct.x, -ct.y, -ct.z);
-      spitfireCoreGroup.add(obj);
+      gltf.scene.scale.setScalar(0.55);
+      gltf.scene.position.set(22.33, -0.836, -430.25);
+      scene.add(gltf.scene);
     },
     undefined,
-    (err) => console.error('Chyba při načítání abyssal_jellyfish.obj:', err)
+    (err) => console.error('Chyba při načítání empty_city.glb:', err)
   );
 
-  const spitfirePillars = [];
-  const obsidianPillarMat = createPS1Material({
-    color: 0x07030e,
-    emissive: 0x16002c,
-    emissiveIntensity: 0.4,
-  });
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2;
-    const px = Math.cos(ang) * 16.5;
-    const pz = -260.0 + Math.sin(ang) * 16.5;
-    addBox(px, 5.5, pz, 1.5, 11.0, 1.5, obsidianPillarMat, true);
-
-    const glowStripMat = createPS1Material({
-      color: i % 2 === 0 ? 0xaa00ff : 0x39ff14,
-      emissive: i % 2 === 0 ? 0x9b00ff : 0x39ff14,
-      emissiveIntensity: 1.35,
-    });
-    const strip = addBox(
-      Math.cos(ang) * 15.65,
-      3.5,
-      -260.0 + Math.sin(ang) * 15.65,
-      0.32,
-      5.5,
-      0.32,
-      glowStripMat,
-      false
-    );
-    spitfirePillars.push({ mesh: strip, phase: i * 0.85, baseY: 3.5 });
+  const cityLights = [
+    { light: new THREE.PointLight(0x7aa8ff, 11.0, 65, 0.9), base: 11.0, z: -345 },
+    { light: new THREE.PointLight(0x9b00ff, 9.5, 65, 0.9), base: 9.5, z: -380 },
+    { light: new THREE.PointLight(0x39ff14, 7.5, 65, 0.9), base: 7.5, z: -415 },
+    { light: new THREE.PointLight(0x7aa8ff, 11.0, 65, 0.9), base: 11.0, z: -450 },
+  ];
+  for (const cl of cityLights) {
+    cl.light.position.set(0, 9.5, cl.z);
+    scene.add(cl.light);
   }
 
-  const spitfireArches = [];
-  const dreamArchMat = createPS1Material({
-    color: 0x1d0636,
-    emissive: 0x6a00cc,
-    emissiveIntensity: 0.65,
-  });
-  for (let i = 0; i < 5; i++) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(6.8 + i * 2.4, 0.24, 6, 18),
-      dreamArchMat
-    );
-    ring.position.set(0, 7.2 + i * 1.35, -260.0);
-    ring.rotation.x = Math.PI * 0.42 + i * 0.14;
-    ring.rotation.y = i * 0.55;
-    scene.add(ring);
-    spitfireArches.push({ mesh: ring, speed: (i % 2 === 0 ? 1 : -1) * (0.28 + i * 0.08) });
+  const cityRainCount = 420;
+  const cityRainPos = new Float32Array(cityRainCount * 3);
+  for (let i = 0; i < cityRainCount; i++) {
+    cityRainPos[i * 3] = (((i * 97) % 1000) / 1000 - 0.5) * 48.0;
+    cityRainPos[i * 3 + 1] = (((i * 233) % 1000) / 1000) * 22.0;
+    cityRainPos[i * 3 + 2] = -470.0 + (((i * 419) % 1000) / 1000) * 150.0;
   }
-
-  const spitfireOrbCount = 72;
-  const spitfireOrbPos = new Float32Array(spitfireOrbCount * 3);
-  const spitfireOrbBase = [];
-  for (let i = 0; i < spitfireOrbCount; i++) {
-    const r = 3.5 + (((i * 179) % 1000) / 1000) * 28.0;
-    const th = (((i * 313) % 1000) / 1000) * Math.PI * 2;
-    const by = 0.6 + (((i * 97) % 1000) / 1000) * 14.5;
-    const bx = Math.cos(th) * r;
-    const bz = -260.0 + Math.sin(th) * r;
-    spitfireOrbPos[i * 3] = bx;
-    spitfireOrbPos[i * 3 + 1] = by;
-    spitfireOrbPos[i * 3 + 2] = bz;
-    spitfireOrbBase.push({ bx, by, bz, r, th });
-  }
-  const spitfireOrbGeo = new THREE.BufferGeometry();
-  spitfireOrbGeo.setAttribute('position', new THREE.BufferAttribute(spitfireOrbPos, 3));
-  const spitfireOrbMat = new THREE.PointsMaterial({
-    color: 0xd980ff,
-    size: 0.28,
-    sizeAttenuation: true,
-    transparent: true,
-    opacity: 0.0,
-    depthWrite: false,
-  });
-  const spitfireOrbs = new THREE.Points(spitfireOrbGeo, spitfireOrbMat);
-  spitfireOrbs.visible = false;
-  scene.add(spitfireOrbs);
-
-  const spitfireSubLight = new THREE.PointLight(0xb400ff, 9.0, 72, 0.85);
-  spitfireSubLight.position.set(0, 6.2, -260.0);
-  scene.add(spitfireSubLight);
-  const spitfireDreamLight = new THREE.PointLight(0x3a0088, 6.5, 85, 0.75);
-  spitfireDreamLight.position.set(-14, 15, -245.0);
-  scene.add(spitfireDreamLight);
-  const spitfireRimLight = new THREE.PointLight(0x39ff14, 4.0, 58, 1.0);
-  spitfireRimLight.position.set(14, 8, -276.0);
-  scene.add(spitfireRimLight);
+  const cityRainGeo = new THREE.BufferGeometry();
+  cityRainGeo.setAttribute('position', new THREE.BufferAttribute(cityRainPos, 3));
+  const cityRainPoints = new THREE.Points(
+    cityRainGeo,
+    new THREE.PointsMaterial({ color: 0xaad4ff, size: 0.20, sizeAttenuation: true })
+  );
+  scene.add(cityRainPoints);
 
   // =========================================================
   // 11. CRASH 3 TIME TWISTER WARP ROOM HUB (0, 0, 140)
@@ -1675,34 +1583,36 @@ export function buildLiminalDemo(scene, onNotify = null) {
 
     warpPortalRings.push({ ring, beam, baseY: y + 1.45 });
 
-    interactables.push({
+    const interactable = {
       position: new THREE.Vector3(x, y + 1.0, z),
       radius,
       prompt: prompt || `[E] PORTÁL: ${label}`,
       onInteract: onTrigger,
-    });
+    };
+    interactables.push(interactable);
+    return { padMat, ringMat, beamMat, beam, interactable };
   }
 
   const WARP_DESTINATIONS = [
-    // 5 Outer Chambers of Crash 3 Time Twister Warp Room
+    // 5 Outer Chambers of Crash 3 Time Twister Warp Room (Levels 1-5)
     { x: -27.1, z: 140.0, color: 0x39ff14, label: 'LVL 1 · SOUND ROOM', targetLevel: 1, spawnPos: new THREE.Vector3(14.6, 0.05, -14.0), spawnYaw: -Math.PI / 2, chamberLight: true },
     { x: -13.3, z: 117.0, color: 0xff1144, label: 'LVL 2 · MÍSTNOST OČÍ', targetLevel: 2, spawnPos: new THREE.Vector3(-14.8, 0.05, -14.0), spawnYaw: Math.PI / 2, chamberLight: true },
     { x: 13.6, z: 116.4, color: 0x15d628, label: 'LVL 3 · KOMORA S HLAVOU', targetLevel: 3, spawnPos: new THREE.Vector3(0.0, 0.05, -29.2), spawnYaw: 0, chamberLight: true },
     { x: 27.8, z: 140.0, color: 0x9b00ff, label: 'LVL 4 · OPHANIM KRYPTA', targetLevel: 4, spawnPos: new THREE.Vector3(-9.2, 0.05, -34.0), spawnYaw: Math.PI / 2, chamberLight: true },
     { x: 13.5, z: 162.9, color: 0x39ff14, label: 'LVL 5 · BAILE CASH VAULT', targetLevel: 5, spawnPos: new THREE.Vector3(9.2, 0.05, -34.0), spawnYaw: -Math.PI / 2, chamberLight: true },
-    // 3 Central Rotunda Pads (Level 6, Level 7, Main Hall)
-    { x: -3.4, z: 144.6, color: 0xb400ff, label: 'LVL 6 · 808 SPITFIRE ABYSS', targetLevel: 6, spawnPos: SPITFIRE_SPAWN, spawnYaw: 0, chamberLight: false },
-    { x: 0.0, z: 145.6, color: 0x88ddff, label: 'LVL 7 · ZIMNÍ LES FINÁLE', targetLevel: 7, spawnPos: WINTER_SPAWN, spawnYaw: 0, chamberLight: false },
-    { x: 3.4, z: 144.6, color: 0xf2f2f2, label: 'HLAVNÍ SÁL (POPELNICE)', targetLevel: 1, spawnPos: HALL_SPAWN, spawnYaw: 0, chamberLight: false },
+    // Central Rotunda Pad (Main Hall — Level 6 & 7 unlock automatically after finishing all 5 levels)
+    { x: 0.0, z: 145.4, color: 0xf2f2f2, label: 'HLAVNÍ SÁL (POPELNICE)', targetLevel: 1, spawnPos: HALL_SPAWN, spawnYaw: 0, chamberLight: false, isMainHall: true },
   ];
 
+  const warpPads = [];
   for (const spec of WARP_DESTINATIONS) {
+    let chLight = null;
     if (spec.chamberLight) {
-      const chLight = new THREE.PointLight(spec.color, 6.5, 24, 1.0);
+      chLight = new THREE.PointLight(spec.color, 6.5, 24, 1.0);
       chLight.position.set(spec.x, 3.6, spec.z);
       scene.add(chLight);
     }
-    createWarpPad({
+    const padObj = createWarpPad({
       x: spec.x,
       z: spec.z,
       color: spec.color,
@@ -1713,9 +1623,54 @@ export function buildLiminalDemo(scene, onNotify = null) {
         }
       },
     });
+    warpPads.push({ spec, chLight, ...padObj });
   }
 
-  // Return-to-Warp-Room portals from Main Hall Spawn Corridor & Spitfire Abyss
+  function setWarpUnlockedLevel(maxUnlockedLevel, completedSet) {
+    for (const pad of warpPads) {
+      const { spec, padMat, ringMat, beamMat, beam, chLight, interactable } = pad;
+      const isCompleted = !spec.isMainHall && completedSet && completedSet.has(spec.targetLevel);
+      const isUnlocked = spec.targetLevel <= maxUnlockedLevel;
+      if (!isUnlocked) {
+        padMat.color.setHex(0x2a141a);
+        padMat.emissive.setHex(0x2a141a);
+        padMat.emissiveIntensity = 0.22;
+        ringMat.color.setHex(0x2a141a);
+        ringMat.emissive.setHex(0x2a141a);
+        ringMat.emissiveIntensity = 0.30;
+        beam.visible = false;
+        if (chLight) chLight.intensity = 1.0;
+        interactable.prompt = `[ZAMČENO] DOKONČI NEJDŘÍV LVL ${spec.targetLevel - 1}`;
+      } else if (isCompleted) {
+        padMat.color.setHex(0x44aa77);
+        padMat.emissive.setHex(0x44aa77);
+        padMat.emissiveIntensity = 0.55;
+        ringMat.color.setHex(0x44aa77);
+        ringMat.emissive.setHex(0x44aa77);
+        ringMat.emissiveIntensity = 0.55;
+        beam.visible = true;
+        beamMat.opacity = 0.12;
+        beamMat.color.setHex(0x44aa77);
+        if (chLight) chLight.intensity = 3.2;
+        interactable.prompt = `[E] ZNOVU: ${spec.label} [HOTOVO]`;
+      } else {
+        padMat.color.setHex(spec.color);
+        padMat.emissive.setHex(spec.color);
+        padMat.emissiveIntensity = 0.95;
+        ringMat.color.setHex(spec.color);
+        ringMat.emissive.setHex(spec.color);
+        ringMat.emissiveIntensity = 1.25;
+        beam.visible = true;
+        beamMat.opacity = 0.22;
+        beamMat.color.setHex(spec.color);
+        if (chLight) chLight.intensity = 6.5;
+        interactable.prompt = `[E] PORTÁL: ${spec.label}`;
+      }
+    }
+  }
+  setWarpUnlockedLevel(1, new Set());
+
+  // Return-to-Warp-Room portals from Main Hall Spawn Corridor & Empty Rainy City
   createWarpPad({
     x: 0.0,
     z: 2.0,
@@ -1732,7 +1687,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
 
   createWarpPad({
     x: 0.0,
-    z: -234.0,
+    z: -365.0,
     color: 0xd4a8ff,
     label: 'CRASH 3 WARP ROOM',
     prompt: '[E] NÁVRAT DO CRASH WARP ROOMU',
@@ -1897,6 +1852,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
   let breathClock = 0;
   let breathPhase = 0;
   let dancePhase = 0;
+  let danceTime = 0;
+  let smoothDanceGate = 0;
   let smoothDanceSub = 0;
   let smoothDanceBass = 0;
   let smoothDanceKick = 0;
@@ -1914,8 +1871,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
   let bassAvg = 0.25;
   let energyAvg = 0.2;
   let smoothSubDistort = 0;
-  let smoothSpitSub = 0;
-  let smoothSpitOrbOpacity = 0;
+  let smoothCitySub = 0;
   let smoothHeadScale = 1.0;
   let flashColorIdx = 0;
   let prevLfoCrest = false;
@@ -1968,29 +1924,31 @@ export function buildLiminalDemo(scene, onNotify = null) {
     const isDropSurge = energy > Math.max(0.34, energyAvg * 1.06);
     const isSubDrop = isDropSurge && (sub > 0.24 || dropTransient > 0.28);
 
-    // Kizuna avatars beat-synced dance phase (0.5x tempo), dynamic bass scaling & eye blood drops
-    dancePhase += dt * 0.5 * (4.8 + sub * 5.2 + bass * 2.4 + kickHit * 3.0);
+    // Kizuna avatar beat-synced dance strictly gated on 20-60 Hz sub-bass hits (frozen otherwise)
+    const rawSubGate = Math.max(0, Math.min(1, (sub - 0.18) / 0.22));
+    const gateRate = rawSubGate > smoothDanceGate ? 28.0 : 14.0;
+    smoothDanceGate += (rawSubGate - smoothDanceGate) * (1.0 - Math.exp(-dt * gateRate));
+    if (smoothDanceGate < 0.005) smoothDanceGate = 0;
+
+    dancePhase += dt * 0.5 * smoothDanceGate * (5.0 + sub * 7.5);
+    danceTime += dt * 0.5 * smoothDanceGate;
     smoothDanceSub += (sub - smoothDanceSub) * (1.0 - Math.exp(-dt * 24.0));
     smoothDanceBass += (bass - smoothDanceBass) * (1.0 - Math.exp(-dt * 20.0));
     smoothDanceKick = Math.max(kickHit, smoothDanceKick * Math.exp(-dt * 10.5));
-    danceUniforms.uDanceTime.value = time * 0.5;
+    danceUniforms.uDanceTime.value = danceTime;
     danceUniforms.uDancePhase.value = dancePhase;
-    danceUniforms.uDanceSub.value = smoothDanceSub;
-    danceUniforms.uDanceBass.value = smoothDanceBass;
-    danceUniforms.uDanceKick.value = smoothDanceKick;
+    danceUniforms.uDanceSub.value = smoothDanceSub * smoothDanceGate;
+    danceUniforms.uDanceBass.value = smoothDanceSub * smoothDanceGate;
+    danceUniforms.uDanceKick.value = 0;
     danceUniforms.uDanceHigh.value = bands.high ?? 0;
+    danceUniforms.uDanceGate.value = smoothDanceGate;
 
     for (const av of kizunaAvatars) {
-      const targetKizScale =
-        av.baseScale +
-        sub * 0.44 +
-        kickHit * 0.36 +
-        dropTransient * 0.18 +
-        Math.max(0, Math.sin(dancePhase + av.phase)) * 0.06 * bass;
+      const targetKizScale = av.baseScale + smoothDanceGate * (sub * 0.52);
       const kRate = targetKizScale > av.smoothScale ? 26.0 : 8.5;
       av.smoothScale +=
         (targetKizScale - av.smoothScale) * (1.0 - Math.exp(-dt * kRate));
-      const xzStretch = av.smoothScale * (1.0 + sub * 0.06 + kickHit * 0.04);
+      const xzStretch = av.smoothScale * (1.0 + smoothDanceGate * sub * 0.08);
       av.group.scale.set(xzStretch, av.smoothScale, xzStretch);
     }
 
@@ -2266,7 +2224,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
       shakeSource = subGate * subGate * 1.05;
     }
     let shake = Math.min(2.2, shakeSource * shakeAmount * roomBlend);
-    let spitfireFovBoost = 0;
+    let cityFovBoost = 0;
 
     // Kick-transient-only strobe flash + Dark Green Lightning in Back Head Chamber
     bassAvg += (bass - bassAvg) * (1.0 - Math.exp(-dt * 1.2));
@@ -2356,10 +2314,10 @@ export function buildLiminalDemo(scene, onNotify = null) {
       cs.group.scale.setScalar(cs.baseScale * (1.0 + sub * 0.22 + kickHit * 0.18));
     }
 
-    // Outdoor Low-Poly Winter Forest, Spitfire 808 Abyss & Crash 3 Warp Room atmospheres
+    // Outdoor Low-Poly Winter Forest, Empty Rainy City & Crash 3 Warp Room atmospheres
     const inWarpRoom = Boolean(playerPos && playerPos.z > 80);
-    const inSpitfire = Boolean(playerPos && playerPos.z < -205);
-    const inWinter = Boolean(playerPos && playerPos.z < -85 && !inSpitfire);
+    const inCity = Boolean(playerPos && playerPos.z < -260);
+    const inWinter = Boolean(playerPos && playerPos.z < -85 && !inCity);
     for (let i = 0; i < warpPortalRings.length; i++) {
       const wp = warpPortalRings[i];
       wp.ring.rotation.y += dt * (1.2 + sub * 3.5);
@@ -2375,60 +2333,35 @@ export function buildLiminalDemo(scene, onNotify = null) {
       scene.background.setHex(0x090414);
       scene.fog.color.setHex(0x160a2a);
       scene.fog.density = 0.018;
-    } else if (inSpitfire) {
-      const rawSpit6080 = bands.spitSub ?? sub;
-      const spitGate = Math.max(0, rawSpit6080 - 0.34) / 0.66;
-      smoothSpitSub += (spitGate - smoothSpitSub) * (1.0 - Math.exp(-dt * 4.2));
+    } else if (inCity) {
+      const rawCitySub = bands.spitSub ?? sub;
+      const cityGate = Math.max(0, rawCitySub - 0.30) / 0.70;
+      smoothCitySub += (cityGate - smoothCitySub) * (1.0 - Math.exp(-dt * 4.5));
 
-      scene.background.setHex(0x04000a);
-      scene.fog.color.setHex(0x0e021d);
-      scene.fog.density = Math.max(0.02, 0.038 - smoothSpitSub * 0.014);
+      scene.background.setHex(0x060914);
+      scene.fog.color.setHex(0x0e1428);
+      scene.fog.density = 0.015;
 
-      spitfireCoreGroup.rotation.y += dt * (0.2 + smoothSpitSub * 1.35);
-      spitfireCoreGroup.rotation.z = Math.sin(time * 0.55) * (0.08 + smoothSpitSub * 0.25);
-      spitfireCoreGroup.position.y = 4.4 + Math.sin(time * 0.85) * 0.35 + smoothSpitSub * 1.15;
-      spitfireCoreGroup.scale.setScalar(1.0 + smoothSpitSub * 0.45);
-
-      for (const p of spitfirePillars) {
-        p.mesh.scale.set(1.0 + smoothSpitSub * 0.6, 1.0 + smoothSpitSub * 1.85, 1.0 + smoothSpitSub * 0.6);
-        p.mesh.position.y = p.baseY + Math.sin(time * 1.1 + p.phase) * 0.3 + smoothSpitSub * 0.9;
-      }
-      for (const arch of spitfireArches) {
-        arch.mesh.rotation.z += dt * arch.speed * (0.45 + smoothSpitSub * 1.4);
-        arch.mesh.scale.setScalar(1.0 + smoothSpitSub * 0.28);
-      }
-
-      const targetOrbOp =
-        smoothSpitSub > 0.12 ? Math.min(0.85, (smoothSpitSub - 0.12) * 1.45) : 0.0;
-      smoothSpitOrbOpacity +=
-        (targetOrbOp - smoothSpitOrbOpacity) * (1.0 - Math.exp(-dt * 5.0));
-      spitfireOrbMat.opacity = smoothSpitOrbOpacity;
-      spitfireOrbs.visible = smoothSpitOrbOpacity > 0.015;
-
-      if (spitfireOrbs.visible) {
-        const orbPos = spitfireOrbGeo.attributes.position;
-        const radialBoost = 1.0 + smoothSpitSub * 0.35;
-        for (let i = 0; i < spitfireOrbCount; i++) {
-          const b = spitfireOrbBase[i];
-          const a = b.th + time * (0.04 + smoothSpitSub * 0.16);
-          const rr = b.r * radialBoost;
-          orbPos.setXYZ(
-            i,
-            Math.cos(a) * rr,
-            ((b.by + time * (0.28 + smoothSpitSub * 0.95)) % 15.0) + 0.4,
-            -260.0 + Math.sin(a) * rr
-          );
+      const rainAttr = cityRainGeo.attributes.position;
+      const rainRate = 11.5 + sub * 9.0 + kickHit * 6.0;
+      for (let i = 0; i < cityRainCount; i++) {
+        let ry = rainAttr.getY(i) - rainRate * dt;
+        let rx = rainAttr.getX(i) + dt * 0.85;
+        if (ry < 0.05) {
+          ry = 22.0;
+          rx = (((i * 97) % 1000) / 1000 - 0.5) * 48.0;
         }
-        orbPos.needsUpdate = true;
+        rainAttr.setXY(i, rx, ry);
+      }
+      rainAttr.needsUpdate = true;
+
+      for (let i = 0; i < cityLights.length; i++) {
+        const cl = cityLights[i];
+        cl.light.intensity = cl.base + sub * 9.0 + kickHit * 5.0 + Math.sin(time * 2.5 + i) * 1.2;
       }
 
-      spitfireSubLight.color.lerpColors(purpleCol, greenCol, Math.min(1, smoothSpitSub * 0.85));
-      spitfireSubLight.intensity = 5.5 + smoothSpitSub * 18.0;
-      spitfireRimLight.intensity = 2.5 + smoothSpitSub * 9.0 + bass * 2.5;
-
-      // Slower dreamy 60-80 Hz sub-bass sway & ramp in Spitfire Void
-      shake = Math.min(1.6, shake * 0.35 + smoothSpitSub * smoothSpitSub * 0.95 * shakeAmount);
-      spitfireFovBoost = smoothSpitSub * 6.5;
+      shake = Math.min(1.6, shake * 0.35 + smoothCitySub * smoothCitySub * 0.90 * shakeAmount);
+      cityFovBoost = smoothCitySub * 5.5;
     } else if (inWinter) {
       scene.background.setHex(0x162234);
       scene.fog.color.setHex(0x22324a);
@@ -2488,10 +2421,10 @@ export function buildLiminalDemo(scene, onNotify = null) {
     engine.setPostParam('jitter', Math.min(2.5, finalJitter));
 
     return {
-      fov: Math.min(108, currentFov + spitfireFovBoost),
+      fov: Math.min(108, currentFov + cityFovBoost),
       shake,
       flash: flashLevel,
-      shakeFreq: inSpitfire ? 0.28 : 1.0,
+      shakeFreq: inCity ? 0.32 : 1.0,
     };
   }
 
@@ -2501,7 +2434,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
     WARP_SPAWN,
     HALL_SPAWN,
     WINTER_SPAWN,
-    SPITFIRE_SPAWN,
+    CITY_SPAWN,
+    SPITFIRE_SPAWN: CITY_SPAWN,
     soundOrigin,
     soundOrigins: [
       warpSoundOrigin,
@@ -2511,9 +2445,10 @@ export function buildLiminalDemo(scene, onNotify = null) {
       ophanimSoundOrigin,
       baileSoundOrigin,
       winterSoundOrigin,
-      spitfireSoundOrigin,
+      citySoundOrigin,
     ],
     setUnlockedLevel,
+    setWarpUnlockedLevel,
     setGateStates,
     getGateStates: () => ({ ...gateStates }),
     getPlayerRoom,

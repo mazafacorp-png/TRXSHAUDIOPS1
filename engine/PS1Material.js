@@ -32,6 +32,7 @@ export const danceUniforms = {
   uDanceBass: { value: 0.0 },
   uDanceKick: { value: 0.0 },
   uDanceHigh: { value: 0.0 },
+  uDanceGate: { value: 0.0 },
 };
 
 export const komiUniforms = {
@@ -484,6 +485,7 @@ export function applyPS1DanceDeform(material, styleIndex = 0, phaseOffset = 0.0)
         uniform float uDanceBass;
         uniform float uDanceKick;
         uniform float uDanceHigh;
+        uniform float uDanceGate;
         uniform float uDanceStyle;
         uniform float uDanceOffset;
 
@@ -587,6 +589,19 @@ export function applyPS1DanceDeform(material, styleIndex = 0, phaseOffset = 0.0)
           bounceZ = abs(sin(kPh * 1.6)) * (0.20 + uDanceSub * 0.28 + uDanceKick * 0.18);
         }
 
+        // Freeze completely into a natural lowered-arms pose unless 20-60 Hz sub-bass hits
+        armDown = mix(0.78, armDown, uDanceGate);
+        armFwd = mix(0.14, armFwd, uDanceGate);
+        elbowUp = mix(-0.18, elbowUp, uDanceGate);
+        elbowFwd = mix(0.16, elbowFwd, uDanceGate);
+        headPitch *= uDanceGate;
+        headRoll *= uDanceGate;
+        torsoTwist *= uDanceGate;
+        torsoLean *= uDanceGate;
+        hipSwayX *= uDanceGate;
+        bounceZ *= uDanceGate;
+        waveAmp *= uDanceGate;
+
         vec3 kPos = kp0;
 
         // 1. Elbow bend (forearm around elbow pivot)
@@ -616,10 +631,10 @@ export function applyPS1DanceDeform(material, styleIndex = 0, phaseOffset = 0.0)
           kPos = nPiv + kRel;
         }
 
-        // 4. Flowing hair whip behind the beat
+        // 4. Flowing hair whip behind the beat (gated on 20-60 Hz)
         if (kHairMask > 0.001) {
-          kPos.x += sin(kPh * 1.5 - kp0.z * 2.0) * (0.06 + uDanceBass * 0.08) * kHairMask;
-          kPos.y += (0.04 + uDanceSub * 0.09 + uDanceKick * 0.06) * kHairMask;
+          kPos.x += sin(kPh * 1.5 - kp0.z * 2.0) * (0.06 + uDanceBass * 0.08) * kHairMask * uDanceGate;
+          kPos.y += (0.04 + uDanceSub * 0.09 + uDanceKick * 0.06) * kHairMask * uDanceGate;
         }
 
         // 5. Torso twist & forward/back groove lean around waist

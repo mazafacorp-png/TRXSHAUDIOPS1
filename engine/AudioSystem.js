@@ -13,6 +13,7 @@ export class AudioSystem {
     this.mediaSource = null;
     this.objectUrl = null;
     this.droneNodes = null;
+    this.warpHumNodes = null;
     this.hasCustomTrack = false;
     this.enabled = true;
     this.reactivityGain = 1.0;
@@ -104,6 +105,72 @@ export class AudioSystem {
     this.droneNodes = null;
   }
 
+  /**
+   * Starts a dark eerie sub-ambient hum exclusively for the Crash Warp Room.
+   * Connects straight to destination so it never triggers fake sub-bass visuals.
+   */
+  async startWarpHum() {
+    this._ensureContext();
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+    if (this.warpHumNodes) return;
+
+    const now = this.ctx.currentTime;
+    const osc1 = this.ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(52.0, now);
+
+    const osc2 = this.ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(53.6, now);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(135.0, now);
+    filter.Q.setValueAtTime(1.4, now);
+
+    const lfo = this.ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(0.18, now);
+
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.setValueAtTime(32.0, now);
+
+    const humGain = this.ctx.createGain();
+    humGain.gain.setValueAtTime(0.001, now);
+    humGain.gain.exponentialRampToValueAtTime(0.16, now + 0.4);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(humGain);
+    humGain.connect(this.ctx.destination);
+
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now);
+
+    this.warpHumNodes = { osc1, osc2, lfo, lfoGain, filter, humGain };
+  }
+
+  stopWarpHum() {
+    if (!this.warpHumNodes) return;
+    const nodes = this.warpHumNodes;
+    this.warpHumNodes = null;
+    try {
+      nodes.osc1.stop();
+      nodes.osc2.stop();
+      nodes.lfo.stop();
+      nodes.lfoGain.disconnect();
+      nodes.filter.disconnect();
+      nodes.humGain.disconnect();
+    } catch (_) {
+      // Ignore already-stopped hum oscillators
+    }
+  }
+
   _notifyTrackEnded() {
     if (!this.audioEl || this.audioEl.loop || this._endedNotified) return;
     this._endedNotified = true;
@@ -141,6 +208,7 @@ export class AudioSystem {
       await this.ctx.resume();
     }
     this._stopDrone();
+    this.stopWarpHum();
 
     if (this.audioEl) {
       this.audioEl.pause();

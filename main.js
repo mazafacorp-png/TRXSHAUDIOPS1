@@ -83,6 +83,8 @@ let currentLevel = 1;
 let stage = 1;
 let roomLockedIn = false;
 let waitingForRoomEntry = false;
+const completedLevels = new Set();
+let unlockedWarpLevel = 1;
 
 // Arcade HYPE Score & Combo System (per level + total + best)
 const levelScores = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
@@ -183,8 +185,8 @@ const LEVEL_TRACKS = [
   {
     level: 6,
     url: './assets/audio/level6_riddim_283.mp3',
-    name: 'LVL 6 · 283 RIDDIM [808 ABYSS]',
-    unlockMsg: 'LVL 6/7: 283 RIDDIM [808 CREEPY ABYSS]!',
+    name: 'LVL 6 · 283 RIDDIM [PRÁZDNÉ MĚSTO]',
+    unlockMsg: 'LVL 6/7: PRÁZDNÉ MĚSTO [283 RIDDIM]!',
   },
   {
     level: 7,
@@ -210,16 +212,16 @@ function syncGates(next) {
 }
 syncGates(gateState);
 
-function teleportToSpitfire() {
-  if (demo.SPITFIRE_SPAWN) {
-    player.position.copy(demo.SPITFIRE_SPAWN);
+function teleportToCity() {
+  if (demo.CITY_SPAWN) {
+    player.position.copy(demo.CITY_SPAWN);
   } else {
-    player.position.set(0, 0.25, -242.0);
+    player.position.set(0, 0.15, -380.0);
   }
   player.velocity.set(0, 0, 0);
   player.yaw = 0;
   player.pitch = 0;
-  engine.setPostParam('flashColor', 0xb400ff);
+  engine.setPostParam('flashColor', 0x7aa8ff);
   engine.setPostParam('flash', 0.95);
 }
 
@@ -248,7 +250,7 @@ function teleportToHall() {
   showToast('TELEPORT: HLAVNÍ SÁL', 2.8);
 }
 
-function teleportToWarpRoom() {
+function teleportToWarpRoom(silent = false) {
   if (demo.WARP_SPAWN) {
     player.position.copy(demo.WARP_SPAWN);
   } else {
@@ -261,22 +263,36 @@ function teleportToWarpRoom() {
   waitingForRoomEntry = false;
   syncGates({
     soundLocked: false,
-    eyesLocked: true,
-    backLocked: true,
-    ophanimLocked: true,
-    baileLocked: true,
+    eyesLocked: false,
+    backLocked: false,
+    ophanimLocked: false,
+    baileLocked: false,
   });
   engine.setPostParam('flashColor', 0xd4a8ff);
   engine.setPostParam('flash', 0.75);
-  showToast('CRASH 3 WARP ROOM [HUB]', 3.0);
+  audio.stopPlayback();
+  audio.startWarpHum();
+  audioTrackLabel.textContent = 'WARP ROOM · HUČENÍ';
+  if (typeof demo.setWarpUnlockedLevel === 'function') {
+    demo.setWarpUnlockedLevel(unlockedWarpLevel, completedLevels);
+  }
+  if (!silent) {
+    showToast(`CRASH 3 WARP ROOM (${completedLevels.size}/5)`, 3.0);
+  }
 }
 
 function warpToLevel(spec) {
   if (!spec) return;
+  const targetLvl = spec.targetLevel || 1;
+  if (targetLvl > unlockedWarpLevel) {
+    showToast(`ZAMČENO! NEJDŘÍV DOKONČI LVL ${unlockedWarpLevel}`, 3.0);
+    return;
+  }
+  audio.stopWarpHum();
   customUserTrack = false;
   roomLockedIn = false;
   waitingForRoomEntry = false;
-  stage = spec.targetLevel || 1;
+  stage = targetLvl;
   syncGates({
     soundLocked: false,
     eyesLocked: stage < 2,
@@ -344,9 +360,9 @@ function devJumpToLevel(lvl) {
       ophanimLocked: false,
       baileLocked: false,
     });
-    teleportToSpitfire();
+    teleportToCity();
     startLevel(6, false, false);
-    showToast('LVL 6/7 · 283 RIDDIM [808 CREEPY ABYSS]!', 4.5);
+    showToast('LVL 6/7 · PRÁZDNÉ MĚSTO [283 RIDDIM]!', 4.5);
     return;
   }
 
@@ -381,40 +397,31 @@ function devJumpToLevel(lvl) {
 
 audio.onTrackEnded = () => {
   if (customUserTrack) return;
+  const currentRoom =
+    typeof demo.getPlayerRoom === 'function' ? demo.getPlayerRoom(player.position) : 'hall';
+  if (currentRoom === 'warp') {
+    return;
+  }
+
   const doneScore = levelScores[stage] || 0;
   spinAccum = 0;
-  if (stage === 1) {
-    stage = 2;
-    roomLockedIn = false;
-    waitingForRoomEntry = true;
-    syncGates({ soundLocked: false, eyesLocked: false, backLocked: true, ophanimLocked: true, baileLocked: true });
-    showToast(`LVL 1 HYPE: ${doneScore} · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)!`, 4.8);
-  } else if (stage === 2) {
-    stage = 3;
-    roomLockedIn = false;
-    waitingForRoomEntry = true;
-    syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: true, baileLocked: true });
-    showToast(`LVL 2 HYPE: ${doneScore} · VEJDI DO ZADNÍ KOMORY S HLAVOU!`, 4.8);
-  } else if (stage === 3) {
-    stage = 4;
-    roomLockedIn = false;
-    waitingForRoomEntry = true;
-    syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: true });
-    showToast(`LVL 3 HYPE: ${doneScore} · VEJDI VLEVO DO OPHANIM KRYPTY!`, 4.8);
-  } else if (stage === 4) {
-    stage = 5;
-    roomLockedIn = false;
-    waitingForRoomEntry = true;
-    syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
-    showToast(`LVL 4 HYPE: ${doneScore} · VEJDI VPRAVO DO BAILE CASH VAULTU!`, 4.8);
-  } else if (stage === 5) {
-    stage = 6;
-    roomLockedIn = false;
-    waitingForRoomEntry = false;
-    syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
-    teleportToSpitfire();
-    startLevel(6, false, false);
-    showToast(`LVL 5 HYPE: ${doneScore} · 283 RIDDIM [808 CREEPY ABYSS]!`, 5.0);
+  if (stage >= 1 && stage <= 5) {
+    completedLevels.add(stage);
+    unlockedWarpLevel = Math.min(5, Math.max(unlockedWarpLevel, stage + 1));
+    if (completedLevels.size >= 5) {
+      stage = 6;
+      roomLockedIn = false;
+      waitingForRoomEntry = false;
+      syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
+      teleportToCity();
+      startLevel(6, false, false);
+      showToast('VŠECH 5 LEVELŮ HOTOVO → PRÁZDNÉ MĚSTO [LVL 6/7]!', 5.2);
+    } else {
+      const doneStage = stage;
+      stage = unlockedWarpLevel;
+      teleportToWarpRoom(true);
+      showToast(`LVL ${doneStage} HOTOV (${completedLevels.size}/5) · ODEMČEN PORTÁL LVL ${unlockedWarpLevel}!`, 4.8);
+    }
   } else if (stage === 6) {
     stage = 7;
     roomLockedIn = false;
@@ -422,13 +429,23 @@ audio.onTrackEnded = () => {
     syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: false });
     teleportToWinter();
     startLevel(7, false, true);
-    showToast(`LVL 6 HYPE: ${doneScore} · FINÁLE UP UP UP V ZIMNÍM LESE!`, 5.5);
+    showToast(`LVL 6 HYPE: ${doneScore} → FINÁLE ZIMNÍ LES [LVL 7/7]!`, 5.5);
   }
 };
 
 async function ensureProgressionAudio() {
   await audio.start(false);
   if (!customUserTrack && !progressionStarted) {
+    const currentRoom =
+      typeof demo.getPlayerRoom === 'function' ? demo.getPlayerRoom(player.position) : 'warp';
+    if (currentRoom === 'warp') {
+      await audio.startWarpHum();
+      audioTrackLabel.textContent = 'WARP ROOM · HUČENÍ';
+      if (typeof demo.setWarpUnlockedLevel === 'function') {
+        demo.setWarpUnlockedLevel(unlockedWarpLevel, completedLevels);
+      }
+      return;
+    }
     stage = 1;
     roomLockedIn = false;
     waitingForRoomEntry = false;
@@ -1048,16 +1065,17 @@ engine.start((dt, elapsed) => {
   }
   hudPrompt.textContent = activePrompt;
 
-  if (!progressionStarted) {
+  const hudRoom = typeof demo.getPlayerRoom === 'function' ? demo.getPlayerRoom(player.position) : 'hall';
+  if (!progressionStarted && !audio.warpHumNodes) {
     hudLevel.textContent = 'CRASH WARP ROOM · KLIKNI PRO START';
   } else if (customUserTrack) {
     hudLevel.textContent = `CUSTOM TRACK · ${audio.trackName}`;
-  } else if (typeof demo.getPlayerRoom === 'function' && demo.getPlayerRoom(player.position) === 'warp') {
-    hudLevel.textContent = 'CRASH WARP ROOM · VYBER PORTÁL [E]';
+  } else if (hudRoom === 'warp') {
+    hudLevel.textContent = `CRASH WARP ROOM (${completedLevels.size}/5) · PORTÁL LVL ${unlockedWarpLevel} [E]`;
   } else if (stage >= 7) {
     hudLevel.textContent = 'FINÁLE LVL 7/7 · UP UP UP [ZIMNÍ LES]';
   } else if (stage === 6) {
-    hudLevel.textContent = `LVL 6/7 · 283 RIDDIM [808 ABYSS] · ZBÝVÁ ${formatClock(progress.remaining)}`;
+    hudLevel.textContent = `LVL 6/7 · PRÁZDNÉ MĚSTO · ZBÝVÁ ${formatClock(progress.remaining)}`;
   } else if (waitingForRoomEntry && stage === 2) {
     hudLevel.textContent = 'LVL 2/7 ODEMČEN · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)';
   } else if (waitingForRoomEntry && stage === 3) {
@@ -1100,7 +1118,7 @@ engine.start((dt, elapsed) => {
   if (devMode) {
     const p = player.position;
     const bassPct = Math.round(bands.bass * 100);
-    const lvlTag = stage >= 7 ? 'ZIMA 7/7' : stage === 6 ? '283 RIDDIM 6/7' : `LVL ${currentLevel}/7`;
+    const lvlTag = stage >= 7 ? 'ZIMA 7/7' : stage === 6 ? 'MĚSTO 6/7' : `LVL ${currentLevel}/7`;
     hudDebug.textContent =
       `TRXSH PS1 ENGINE v2 | ${lvlTag} | ${currentFps} FPS\n` +
       `XYZ: ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}\n` +
