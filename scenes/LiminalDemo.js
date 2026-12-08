@@ -409,6 +409,16 @@ export function buildLiminalDemo(scene, onNotify = null) {
         roomSpeakerWalls.push({ group: wrapper, phase });
       };
 
+      // Room 1 (Sound Room: x = 12.25..24.0, z = -10..-18) — wrap remaining 3 walls
+      const ROOM1_SPEAKER_PANELS = [
+        { x: 18.25, y: 0, z: -10.05, rotY: Math.PI, width: 11.2, height: 5.75, depth: 0.42, phase: 0.5 },   // North wall
+        { x: 18.25, y: 0, z: -17.95, rotY: 0, width: 11.2, height: 5.75, depth: 0.42, phase: 1.2 },         // South wall
+        { x: 12.55, y: 0, z: -14.0, rotY: Math.PI / 2, width: 7.85, height: 5.75, depth: 0.40, phase: 1.9 }, // West wall
+      ];
+      for (const spec of ROOM1_SPEAKER_PANELS) {
+        mountSpeakerPanel(spec);
+      }
+
       // Room 2 (Bleeding Eyes Room: x = -12..-24, z = -10..-18) — all 4 walls around doorway
       const ROOM2_SPEAKER_PANELS = [
         { x: -23.95, y: 0, z: -14.0, rotY: Math.PI / 2, width: 7.85, height: 5.75, depth: 0.42, phase: 0.0 },   // West wall
@@ -1242,10 +1252,61 @@ export function buildLiminalDemo(scene, onNotify = null) {
   const citySoundOrigin = new THREE.Vector3(0, 3.0, -385.0);
 
   // =========================================================
-  // 7C. VARIED SUB-BASS SPEAKERS ACROSS ALL ROOMS
+  // 7C. INWARD-FACING BREATHING SPEAKER WALLS + SINGLE JBLs
   // =========================================================
   const extraSpeakers = [];
-  function loadVariedSpeakers(url, placements) {
+  function mountBreathingWallFromGLB(url, panels) {
+    gltfLoader.load(
+      url,
+      (gltf) => {
+        preparePS1Model(gltf.scene);
+        for (const spec of panels) {
+          const cols = spec.cols || 1;
+          const rows = spec.rows || 1;
+          const tileW = spec.width / cols;
+          const tileH = spec.height / rows;
+          const wrapper = new THREE.Group();
+          wrapper.position.set(spec.x, spec.y || 0, spec.z);
+          wrapper.rotation.y = spec.rotY || 0;
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const tile = gltf.scene.clone(true);
+              tile.updateMatrixWorld(true);
+              const pRawBox = new THREE.Box3().setFromObject(tile);
+              const pSize = new THREE.Vector3();
+              pRawBox.getSize(pSize);
+              tile.scale.set(
+                tileW / Math.max(pSize.x, 0.001),
+                tileH / Math.max(pSize.y, 0.001),
+                spec.depth / Math.max(pSize.z, 0.001)
+              );
+              tile.updateMatrixWorld(true);
+
+              const pScaled = new THREE.Box3().setFromObject(tile);
+              const pCenter = new THREE.Vector3();
+              pScaled.getCenter(pCenter);
+              const offX = (c - (cols - 1) * 0.5) * tileW;
+              const offY = r * tileH;
+              tile.position.set(
+                offX - pCenter.x,
+                offY - pScaled.min.y,
+                -pScaled.min.z
+              );
+              wrapper.add(tile);
+            }
+          }
+
+          scene.add(wrapper);
+          roomSpeakerWalls.push({ group: wrapper, phase: spec.phase || 0 });
+        }
+      },
+      undefined,
+      (err) => console.error(`Chyba při načítání ${url}:`, err)
+    );
+  }
+
+  function loadSingleSpeakers(url, placements) {
     gltfLoader.load(
       url,
       (gltf) => {
@@ -1267,7 +1328,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
           wrap.add(gltf.scene.clone(true));
           wrap.position.set(spec.x, spec.y || 0, spec.z);
           wrap.rotation.y = spec.rotY || 0;
-          const h = spec.height || 1.5;
+          const h = spec.height || 1.1;
           wrap.scale.setScalar(h);
           scene.add(wrap);
           extraSpeakers.push({ group: wrap, baseScale: h, phase: spec.phase || 0 });
@@ -1278,75 +1339,45 @@ export function buildLiminalDemo(scene, onNotify = null) {
     );
   }
 
-  loadVariedSpeakers('./assets/models/speaker_tower.glb', [
-    // Crash Warp Room
-    { x: -20.5, y: 0, z: 133.2, rotY: Math.atan2(20.5, 6.8), height: 2.35, phase: 0.0 },
-    { x: -20.5, y: 0, z: 146.8, rotY: Math.atan2(20.5, -6.8), height: 2.35, phase: 0.5 },
-    { x: -16.8, y: 0, z: 124.2, rotY: Math.atan2(16.8, 15.8), height: 2.35, phase: 1.0 },
-    { x: 16.8, y: 0, z: 124.2, rotY: Math.atan2(-16.8, 15.8), height: 2.35, phase: 1.5 },
-    { x: 20.5, y: 0, z: 133.2, rotY: Math.atan2(-20.5, 6.8), height: 2.35, phase: 2.0 },
-    { x: 20.5, y: 0, z: 146.8, rotY: Math.atan2(-20.5, -6.8), height: 2.35, phase: 2.5 },
-    { x: 16.8, y: 0, z: 155.8, rotY: Math.atan2(-16.8, -15.8), height: 2.35, phase: 3.0 },
-    // LVL 1 Sound Room
-    { x: 20.6, y: 0, z: -12.1, rotY: -Math.PI * 0.68, height: 1.85, phase: 0.4 },
-    { x: 20.6, y: 0, z: -15.9, rotY: -Math.PI * 0.32, height: 1.85, phase: 1.1 },
-    // LVL 2 Bleeding Eyes Room
-    { x: -20.4, y: 0, z: -11.6, rotY: Math.PI * 0.72, height: 1.85, phase: 1.7 },
-    { x: -20.4, y: 0, z: -16.4, rotY: Math.PI * 0.28, height: 1.85, phase: 2.3 },
-    // LVL 4 Ophanim Crypt
-    { x: -18.8, y: 0, z: -29.8, rotY: Math.PI * 0.75, height: 2.0, phase: 0.8 },
-    { x: -18.8, y: 0, z: -38.2, rotY: Math.PI * 0.25, height: 2.0, phase: 1.9 },
-    // LVL 5 Baile Cash Vault
-    { x: 18.8, y: 0, z: -29.8, rotY: -Math.PI * 0.75, height: 2.0, phase: 1.2 },
-    { x: 18.8, y: 0, z: -38.2, rotY: -Math.PI * 0.25, height: 2.0, phase: 2.4 },
-    // LVL 6 Empty Rainy City
-    { x: -7.2, y: 0, z: -372.0, rotY: Math.PI / 2, height: 3.1, phase: 0.3 },
-    { x: 7.2, y: 0, z: -372.0, rotY: -Math.PI / 2, height: 3.1, phase: 1.4 },
-    { x: -7.2, y: 0, z: -392.0, rotY: Math.PI / 2, height: 3.1, phase: 2.5 },
-    { x: 7.2, y: 0, z: -392.0, rotY: -Math.PI / 2, height: 3.1, phase: 3.6 },
-    // LVL 7 Winter Forest
-    { x: -5.4, y: 0, z: -136.0, rotY: 0.55, height: 2.3, phase: 0.6 },
-    { x: 5.4, y: 0, z: -136.0, rotY: -0.55, height: 2.3, phase: 1.8 },
+  mountBreathingWallFromGLB('./assets/models/sat_central_speaker.glb', [
+    // LVL 4 Ophanim Crypt — all 4 inward-facing breathing speaker walls
+    { x: -20.72, y: 0, z: -34.0, rotY: Math.PI / 2, width: 11.8, height: 6.4, depth: 0.45, cols: 3, rows: 3, phase: 0.2 },
+    { x: -13.8, y: 0, z: -28.08, rotY: Math.PI, width: 13.6, height: 6.4, depth: 0.45, cols: 3, rows: 3, phase: 0.9 },
+    { x: -13.8, y: 0, z: -39.92, rotY: 0, width: 13.6, height: 6.4, depth: 0.45, cols: 3, rows: 3, phase: 1.6 },
+    { x: -7.08, y: 0, z: -34.0, rotY: -Math.PI / 2, width: 11.8, height: 6.4, depth: 0.45, cols: 3, rows: 3, phase: 2.3 },
+    // Crash Warp Room — 3 perimeter inward-facing segments between portal arches
+    { x: 0.0, y: 0, z: 118.5, rotY: 0.0, width: 6.0, height: 4.5, depth: 0.55, cols: 3, rows: 2, phase: 0.4 },
+    { x: 18.6, y: 0, z: 150.8, rotY: Math.atan2(-18.6, -10.8), width: 6.0, height: 4.5, depth: 0.55, cols: 3, rows: 2, phase: 1.4 },
+    { x: -18.6, y: 0, z: 150.8, rotY: Math.atan2(18.6, -10.8), width: 6.0, height: 4.5, depth: 0.55, cols: 3, rows: 2, phase: 2.4 },
   ]);
 
-  loadVariedSpeakers('./assets/models/sat_central_speaker.glb', [
-    // Crash Warp Room
-    { x: -7.2, y: 0, z: 120.5, rotY: 0.28, height: 1.75, phase: 0.2 },
-    { x: 7.2, y: 0, z: 120.5, rotY: -0.28, height: 1.75, phase: 0.9 },
-    { x: 7.2, y: 0, z: 158.8, rotY: Math.PI - 0.28, height: 1.75, phase: 1.6 },
-    // LVL 1 Sound Room
-    { x: 17.5, y: 0, z: -11.3, rotY: -0.35, height: 1.35, phase: 0.7 },
-    { x: 17.5, y: 0, z: -16.7, rotY: -Math.PI + 0.35, height: 1.35, phase: 1.5 },
-    // LVL 3 Breathing Chamber (Komi Head)
-    { x: -2.9, y: 0, z: -35.8, rotY: 0.45, height: 1.65, phase: 0.3 },
-    { x: 2.9, y: 0, z: -35.8, rotY: -0.45, height: 1.65, phase: 1.1 },
-    // LVL 4 Ophanim Crypt
-    { x: -13.8, y: 0, z: -38.8, rotY: 0.0, height: 1.55, phase: 1.9 },
-    // LVL 5 Baile Cash Vault
-    { x: 13.8, y: 0, z: -29.2, rotY: Math.PI, height: 1.55, phase: 2.2 },
-    // LVL 6 Empty Rainy City
-    { x: -7.2, y: 0, z: -382.0, rotY: Math.PI / 2, height: 2.4, phase: 0.5 },
-    { x: 7.2, y: 0, z: -382.0, rotY: -Math.PI / 2, height: 2.4, phase: 1.7 },
+  mountBreathingWallFromGLB('./assets/models/speaker_tower.glb', [
+    // LVL 5 Baile Cash Vault — all 4 inward-facing breathing speaker walls
+    { x: 20.72, y: 0, z: -34.0, rotY: -Math.PI / 2, width: 11.8, height: 6.4, depth: 0.48, cols: 4, rows: 2, phase: 0.3 },
+    { x: 13.8, y: 0, z: -28.08, rotY: Math.PI, width: 13.6, height: 6.4, depth: 0.48, cols: 4, rows: 2, phase: 1.0 },
+    { x: 13.8, y: 0, z: -39.92, rotY: 0, width: 13.6, height: 6.4, depth: 0.48, cols: 4, rows: 2, phase: 1.7 },
+    { x: 7.08, y: 0, z: -34.0, rotY: Math.PI / 2, width: 11.8, height: 6.4, depth: 0.48, cols: 4, rows: 2, phase: 2.4 },
+    // Crash Warp Room — 3 alternating perimeter inward-facing segments
+    { x: -18.6, y: 0, z: 129.2, rotY: Math.atan2(18.6, 10.8), width: 6.0, height: 4.5, depth: 0.55, cols: 3, rows: 2, phase: 0.8 },
+    { x: 18.6, y: 0, z: 129.2, rotY: Math.atan2(-18.6, 10.8), width: 6.0, height: 4.5, depth: 0.55, cols: 3, rows: 2, phase: 1.8 },
+    { x: 0.0, y: 0, z: 161.5, rotY: Math.PI, width: 6.0, height: 4.5, depth: 0.55, cols: 3, rows: 2, phase: 2.8 },
+    // LVL 6 Empty Rainy City — long highway flanking breathing speaker walls
+    { x: -7.6, y: 0, z: -382.0, rotY: Math.PI / 2, width: 24.0, height: 4.5, depth: 0.65, cols: 6, rows: 2, phase: 0.4 },
+    { x: 7.6, y: 0, z: -382.0, rotY: -Math.PI / 2, width: 24.0, height: 4.5, depth: 0.65, cols: 6, rows: 2, phase: 1.5 },
   ]);
 
-  loadVariedSpeakers('./assets/models/jbl_speaker.glb', [
+  mountBreathingWallFromGLB('./assets/models/center_speaker.glb', [
+    // LVL 7 Winter Forest — 3 inward-facing clearing speaker walls
+    { x: -10.5, y: 0, z: -136.0, rotY: Math.PI / 2, width: 14.0, height: 4.2, depth: 0.55, cols: 4, rows: 2, phase: 0.5 },
+    { x: 10.5, y: 0, z: -136.0, rotY: -Math.PI / 2, width: 14.0, height: 4.2, depth: 0.55, cols: 4, rows: 2, phase: 1.4 },
+    { x: 0.0, y: 0, z: -146.5, rotY: 0.0, width: 14.0, height: 4.2, depth: 0.55, cols: 4, rows: 2, phase: 2.3 },
+  ]);
+
+  loadSingleSpeakers('./assets/models/jbl_speaker.glb', [
     // Crash Warp Room (1x)
     { x: 0.0, y: 0, z: 146.2, rotY: Math.PI, height: 1.05, phase: 0.4 },
     // LVL 4 Ophanim Crypt (purple/pink room, 1x)
     { x: -13.8, y: 0, z: -29.2, rotY: Math.PI, height: 1.15, phase: 2.1 },
-  ]);
-
-  loadVariedSpeakers('./assets/models/center_speaker.glb', [
-    // LVL 2 Bleeding Eyes Room
-    { x: -16.2, y: 0, z: -11.4, rotY: 0.35, height: 1.35, phase: 0.4 },
-    { x: -16.2, y: 0, z: -16.6, rotY: Math.PI - 0.35, height: 1.35, phase: 1.3 },
-    // LVL 3 Breathing Chamber (Komi Head)
-    { x: -3.2, y: 0, z: -31.8, rotY: Math.PI * 0.72, height: 1.35, phase: 0.5 },
-    { x: 3.2, y: 0, z: -31.8, rotY: -Math.PI * 0.72, height: 1.35, phase: 1.4 },
-    // LVL 5 Baile Cash Vault
-    { x: 13.8, y: 0, z: -38.8, rotY: 0.0, height: 1.45, phase: 2.3 },
-    // LVL 7 Winter Forest
-    { x: 0.0, y: 0, z: -142.0, rotY: 0.0, height: 1.75, phase: 0.2 },
   ]);
 
   // =========================================================
