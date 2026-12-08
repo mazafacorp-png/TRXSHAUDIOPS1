@@ -34,6 +34,11 @@ export const danceUniforms = {
   uDanceHigh: { value: 0.0 },
 };
 
+export const komiUniforms = {
+  uKomiTime: { value: 0.0 },
+  uKomiSub: { value: 0.0 },
+};
+
 /**
  * Generates a gritty, nearest-neighbor procedural PS1 texture on an offscreen canvas.
  * @param {'concrete'|'tiles'|'rust'|'carpet'|'toxic'|'void'|'organic'} type
@@ -653,6 +658,106 @@ export function applyPS1DanceDeform(material, styleIndex = 0, phaseOffset = 0.0)
       : null;
   material.customProgramCacheKey = () =>
     `${prevCacheKey ? `${prevCacheKey()}_` : ''}ps1_dance_v1`;
+  material.needsUpdate = true;
+  return material;
+}
+
+/**
+ * Injects a subtle, looping shy idle animation + PS1 vertex snapping for
+ * baked Y-up Komi models (feet at y=0, head top at y=2.05, facing +Z).
+ * @param {THREE.Material} material
+ * @param {number} [phaseOffset=0]
+ */
+export function applyPS1KomiShyIdle(material, phaseOffset = 0.0) {
+  if (!material) return material;
+  material.userData = material.userData || {};
+  if (material.userData.ps1KomiApplied) {
+    return material;
+  }
+  material.userData.ps1KomiApplied = true;
+  material.userData.ps1SnapApplied = true;
+
+  const uKomiOffset = { value: phaseOffset };
+
+  const prevOnBeforeCompile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prevOnBeforeCompile) {
+      prevOnBeforeCompile(shader, renderer);
+    }
+    for (const key of Object.keys(komiUniforms)) {
+      shader.uniforms[key] = komiUniforms[key];
+    }
+    shader.uniforms.uKomiOffset = uKomiOffset;
+
+    if (!shader.vertexShader.includes('uniform float uKomiOffset;')) {
+      shader.vertexShader =
+        `
+        uniform float uKomiTime;
+        uniform float uKomiSub;
+        uniform float uKomiOffset;
+
+        vec2 komiRot(vec2 v, float a) {
+          float c = cos(a);
+          float s = sin(a);
+          return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+        }
+        ` + shader.vertexShader;
+
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        vec3 km0 = transformed;
+        float kmT = uKomiTime + uKomiOffset;
+
+        // Anatomical masks in Y-up baked Komi space (feet=0.0, waist=1.05, neck=1.64, top=2.05)
+        float kmFoot = smoothstep(0.12, 0.55, km0.y);
+        float kmChest = smoothstep(0.95, 1.55, km0.y) * (1.0 - smoothstep(1.62, 1.78, km0.y));
+        float kmHead = smoothstep(1.60, 1.72, km0.y);
+        float kmHair = smoothstep(-0.04, -0.14, km0.z) * smoothstep(1.00, 1.45, km0.y);
+
+        float breathWave = sin(kmT * 1.65);
+        float shySway = sin(kmT * 0.78);
+        float headTilt = sin(kmT * 0.68);
+        float headNod = sin(kmT * 1.36 + 0.6);
+        float headYaw = sin(kmT * 0.52);
+
+        vec3 kmPos = km0;
+
+        // 1. Bashful head tilt, soft nod & shy glance around neck pivot
+        if (kmHead > 0.001) {
+          vec3 nPiv = vec3(0.0, 1.64, 0.0);
+          vec3 hRel = kmPos - nPiv;
+          hRel.xy = komiRot(hRel.xy, headTilt * 0.065 * kmHead);
+          hRel.yz = komiRot(hRel.yz, (headNod * 0.040 + uKomiSub * 0.032) * kmHead);
+          hRel.xz = komiRot(hRel.xz, headYaw * 0.075 * kmHead);
+          kmPos = nPiv + hRel;
+        }
+
+        // 2. Gentle breathing lift, chest expand & shy lateral weight shift (feet anchored)
+        kmPos.y += (breathWave * 0.012 + uKomiSub * 0.022) * kmFoot;
+        kmPos.z += breathWave * 0.008 * kmChest;
+        kmPos.x += shySway * 0.024 * kmFoot;
+
+        // 3. Soft long back-hair sway
+        if (kmHair > 0.001) {
+          kmPos.x += sin(kmT * 1.35 - km0.y * 2.4) * (0.015 + uKomiSub * 0.020) * kmHair;
+        }
+
+        transformed = kmPos;
+        `
+      );
+    }
+
+    injectPS1VertexSnap(shader);
+  };
+
+  const prevCacheKey =
+    typeof material.customProgramCacheKey === 'function'
+      ? material.customProgramCacheKey.bind(material)
+      : null;
+  material.customProgramCacheKey = () =>
+    `${prevCacheKey ? `${prevCacheKey()}_` : ''}ps1_komi_shy_v1`;
   material.needsUpdate = true;
   return material;
 }

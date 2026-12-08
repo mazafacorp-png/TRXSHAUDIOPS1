@@ -54,7 +54,7 @@ const engine = new Engine(canvas);
 const audio = new AudioSystem();
 const modelLoader = new ModelLoader(engine.scene);
 const demo = buildLiminalDemo(engine.scene, (msg) => showToast(msg, 2.8));
-const player = new Player(engine.camera, engine.scene, new THREE.Vector3(0, 0.05, -6.2));
+const player = new Player(engine.camera, engine.scene, demo.WARP_SPAWN || new THREE.Vector3(0, 0.05, 140.0));
 
 const BREATH_MODES = ['auto', 'bass', 'mid', 'high', 'lfo'];
 const breathConfig = {
@@ -70,6 +70,10 @@ const breathConfig = {
 
 let baseJitter = parseFloat(sliderJitter.value);
 engine.setPostParam('jitter', baseJitter);
+engine.setPostParam('colorBits', parseInt(sliderColorBits.value, 10));
+engine.setPostParam('dither', parseFloat(sliderDither.value));
+engine.setPostParam('scanlines', parseFloat(sliderScanlines.value));
+engine.setPostParam('noise', parseFloat(sliderNoise.value));
 let panelOpen = false;
 const urlParams = new URLSearchParams(window.location.search);
 let devMode = urlParams.has('dev');
@@ -244,6 +248,54 @@ function teleportToHall() {
   showToast('TELEPORT: HLAVNÍ SÁL', 2.8);
 }
 
+function teleportToWarpRoom() {
+  if (demo.WARP_SPAWN) {
+    player.position.copy(demo.WARP_SPAWN);
+  } else {
+    player.position.set(0, 0.05, 140.0);
+  }
+  player.velocity.set(0, 0, 0);
+  player.yaw = 0;
+  player.pitch = 0;
+  roomLockedIn = false;
+  waitingForRoomEntry = false;
+  syncGates({
+    soundLocked: false,
+    eyesLocked: true,
+    backLocked: true,
+    ophanimLocked: true,
+    baileLocked: true,
+  });
+  engine.setPostParam('flashColor', 0xd4a8ff);
+  engine.setPostParam('flash', 0.75);
+  showToast('CRASH 3 WARP ROOM [HUB]', 3.0);
+}
+
+function warpToLevel(spec) {
+  if (!spec) return;
+  customUserTrack = false;
+  roomLockedIn = false;
+  waitingForRoomEntry = false;
+  stage = spec.targetLevel || 1;
+  syncGates({
+    soundLocked: false,
+    eyesLocked: stage < 2,
+    backLocked: stage < 3,
+    ophanimLocked: stage < 4,
+    baileLocked: stage < 5,
+  });
+  if (spec.spawnPos) {
+    player.position.copy(spec.spawnPos);
+  }
+  player.velocity.set(0, 0, 0);
+  player.yaw = spec.spawnYaw ?? 0;
+  player.pitch = 0;
+  engine.setPostParam('flashColor', spec.color ?? 0x9b00ff);
+  engine.setPostParam('flash', 0.85);
+  startLevel(stage, false, stage === 7);
+  showToast(`WARP -> ${spec.label}`, 3.6);
+}
+
 function formatClock(sec) {
   const s = Math.max(0, Math.ceil(sec));
   const m = Math.floor(s / 60);
@@ -321,7 +373,7 @@ function devJumpToLevel(lvl) {
     ophanimLocked: lvl < 4,
     baileLocked: lvl < 5,
   });
-  if (player.position.z < -85) {
+  if (player.position.z < -85 || player.position.z > 80) {
     teleportToHall();
   }
   startLevel(lvl, true, false);
@@ -473,6 +525,12 @@ function tryInteract() {
         },
         onTeleportHall: () => {
           teleportToHall();
+        },
+        onTeleportWarpRoom: () => {
+          teleportToWarpRoom();
+        },
+        onWarpToLevel: (spec) => {
+          warpToLevel(spec);
         },
       });
       return;
@@ -991,9 +1049,11 @@ engine.start((dt, elapsed) => {
   hudPrompt.textContent = activePrompt;
 
   if (!progressionStarted) {
-    hudLevel.textContent = 'LVL 1/7 · KLIKNI PRO START';
+    hudLevel.textContent = 'CRASH WARP ROOM · KLIKNI PRO START';
   } else if (customUserTrack) {
     hudLevel.textContent = `CUSTOM TRACK · ${audio.trackName}`;
+  } else if (typeof demo.getPlayerRoom === 'function' && demo.getPlayerRoom(player.position) === 'warp') {
+    hudLevel.textContent = 'CRASH WARP ROOM · VYBER PORTÁL [E]';
   } else if (stage >= 7) {
     hudLevel.textContent = 'FINÁLE LVL 7/7 · UP UP UP [ZIMNÍ LES]';
   } else if (stage === 6) {
