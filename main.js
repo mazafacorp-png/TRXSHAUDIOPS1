@@ -141,7 +141,7 @@ function addHypePoints(rawPoints, eventLabel = null) {
   }
 }
 let gateState = {
-  soundLocked: false,
+  soundLocked: true,
   eyesLocked: true,
   backLocked: true,
   ophanimLocked: true,
@@ -239,15 +239,7 @@ function teleportToWinter() {
 }
 
 function teleportToHall() {
-  if (demo.HALL_SPAWN) {
-    player.position.copy(demo.HALL_SPAWN);
-  } else {
-    player.position.set(0, 0.05, -6.2);
-  }
-  player.velocity.set(0, 0, 0);
-  player.yaw = 0;
-  player.pitch = 0;
-  showToast('TELEPORT: HLAVNÍ SÁL', 2.8);
+  teleportToWarpRoom();
 }
 
 function teleportToWarpRoom(silent = false) {
@@ -290,15 +282,15 @@ function warpToLevel(spec) {
   }
   audio.stopWarpHum();
   customUserTrack = false;
-  roomLockedIn = false;
+  roomLockedIn = true;
   waitingForRoomEntry = false;
   stage = targetLvl;
   syncGates({
-    soundLocked: false,
-    eyesLocked: stage < 2,
-    backLocked: stage < 3,
-    ophanimLocked: stage < 4,
-    baileLocked: stage < 5,
+    soundLocked: true,
+    eyesLocked: true,
+    backLocked: true,
+    ophanimLocked: true,
+    baileLocked: true,
   });
   if (spec.spawnPos) {
     player.position.copy(spec.spawnPos);
@@ -382,15 +374,22 @@ function devJumpToLevel(lvl) {
   }
 
   stage = lvl;
+  roomLockedIn = true;
   syncGates({
-    soundLocked: false,
-    eyesLocked: lvl < 2,
-    backLocked: lvl < 3,
-    ophanimLocked: lvl < 4,
-    baileLocked: lvl < 5,
+    soundLocked: true,
+    eyesLocked: true,
+    backLocked: true,
+    ophanimLocked: true,
+    baileLocked: true,
   });
-  if (player.position.z < -85 || player.position.z > 80) {
-    teleportToHall();
+  const warpSpec = (demo.WARP_DESTINATIONS || []).find((d) => d.targetLevel === lvl);
+  if (warpSpec && warpSpec.spawnPos) {
+    player.position.copy(warpSpec.spawnPos);
+    player.velocity.set(0, 0, 0);
+    player.yaw = warpSpec.spawnYaw ?? 0;
+    player.pitch = 0;
+  } else {
+    teleportToWarpRoom(true);
   }
   startLevel(lvl, true, false);
 }
@@ -910,43 +909,6 @@ engine.start((dt, elapsed) => {
     audio.checkTrackEnded();
   }
 
-  if (!customUserTrack && progressionStarted) {
-    const room =
-      typeof demo.getPlayerRoom === 'function'
-        ? demo.getPlayerRoom(player.position)
-        : 'hall';
-
-    if (stage === 1 && !roomLockedIn && room === 'sound') {
-      roomLockedIn = true;
-      syncGates({ soundLocked: true, eyesLocked: true, backLocked: true, ophanimLocked: true, baileLocked: true });
-      showToast('BRÁNA SE ZAVŘELA — DOHRÁT TRACK 1!', 3.6);
-    } else if (stage === 2 && waitingForRoomEntry && room === 'eyes') {
-      waitingForRoomEntry = false;
-      roomLockedIn = true;
-      syncGates({ soundLocked: false, eyesLocked: true, backLocked: true, ophanimLocked: true, baileLocked: true });
-      startLevel(2, false, false);
-      showToast('BRÁNA SE ZAVŘELA — TRACK 2: 336 UKG!', 3.8);
-    } else if (stage === 3 && waitingForRoomEntry && room === 'back') {
-      waitingForRoomEntry = false;
-      roomLockedIn = true;
-      syncGates({ soundLocked: false, eyesLocked: false, backLocked: true, ophanimLocked: true, baileLocked: true });
-      startLevel(3, false, false);
-      showToast('BRÁNA SE ZAVŘELA — TRACK 3: 288 UK GARAGE!', 3.8);
-    } else if (stage === 4 && waitingForRoomEntry && room === 'ophanim') {
-      waitingForRoomEntry = false;
-      roomLockedIn = true;
-      syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: true, baileLocked: true });
-      startLevel(4, false, false);
-      showToast('BRÁNA SE ZAVŘELA — TRACK 4: 302 HYBRID TRAP!', 3.8);
-    } else if (stage === 5 && waitingForRoomEntry && room === 'baile') {
-      waitingForRoomEntry = false;
-      roomLockedIn = true;
-      syncGates({ soundLocked: false, eyesLocked: false, backLocked: false, ophanimLocked: false, baileLocked: true });
-      startLevel(5, false, false);
-      showToast('BRÁNA SE ZAVŘELA — TRACK 5: 315 BAILE!', 3.8);
-    }
-  }
-
   const origins = demo.soundOrigins ?? [demo.soundOrigin];
   let minDist = Infinity;
   for (const origin of origins) {
@@ -1076,26 +1038,8 @@ engine.start((dt, elapsed) => {
     hudLevel.textContent = 'FINÁLE LVL 7/7 · UP UP UP [ZIMNÍ LES]';
   } else if (stage === 6) {
     hudLevel.textContent = `LVL 6/7 · PRÁZDNÉ MĚSTO · ZBÝVÁ ${formatClock(progress.remaining)}`;
-  } else if (waitingForRoomEntry && stage === 2) {
-    hudLevel.textContent = 'LVL 2/7 ODEMČEN · VEJDI DO MÍSTNOSTI OČÍ (VLEVO)';
-  } else if (waitingForRoomEntry && stage === 3) {
-    hudLevel.textContent = 'LVL 3/7 ODEMČEN · VEJDI DO ZADNÍ KOMORY';
-  } else if (waitingForRoomEntry && stage === 4) {
-    hudLevel.textContent = 'LVL 4/7 ODEMČEN · VEJDI DO OPHANIM KRYPTY (VLEVO)';
-  } else if (waitingForRoomEntry && stage === 5) {
-    hudLevel.textContent = 'LVL 5/7 ODEMČEN · VEJDI DO CASH VAULTU (VPRAVO)';
-  } else if (roomLockedIn) {
-    hudLevel.textContent = `LVL ${stage}/7 · BRÁNA ZAVŘENA · ZBÝVÁ ${formatClock(progress.remaining)}`;
   } else {
-    const ROOM_HINTS = [
-      'VEJDI DO SOUND ROOMU',
-      'VEJDI DO MÍSTNOSTI OČÍ',
-      'VEJDI DO ZADNÍ KOMORY',
-      'VEJDI DO OPHANIM KRYPTY',
-      'VEJDI DO CASH VAULTU',
-    ];
-    const nextRoomHint = ROOM_HINTS[stage - 1] || 'VOLNÝ VSTUP';
-    hudLevel.textContent = `LVL ${stage}/7 · ${nextRoomHint} · ZBÝVÁ ${formatClock(progress.remaining)}`;
+    hudLevel.textContent = `LVL ${stage}/7 · ZBÝVÁ ${formatClock(progress.remaining)}`;
   }
 
   // Toast timer

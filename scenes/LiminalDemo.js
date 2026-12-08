@@ -93,41 +93,9 @@ export function buildLiminalDemo(scene, onNotify = null) {
   const gltfLoader = new GLTFLoader();
 
   // =========================================================
-  // 1. SPAWN CORRIDOR (z = 8 to z = -4, x = -2.5 to 2.5)
+  // 1 & 2. SHARED CHAMBER ENCLOSURE WALLS (Main Hall removed — Warp Room is sole hub)
   // =========================================================
-  addBox(0, -0.25, 2, 5, 0.5, 12, corridorTileMat); // Floor
-  addBox(0, 4.65, 2, 5, 0.5, 12, concreteMat); // High ceiling
-  addBox(-2.75, 2.2, 2, 0.5, 4.9, 12, concreteMat); // Left wall
-  addBox(2.75, 2.2, 2, 0.5, 4.9, 12, concreteMat); // Right wall
-  addBox(0, 2.2, 8.25, 6, 4.9, 0.5, rustMat); // Back wall behind spawn
-
-  // Doorway frame leading into main ritual chamber (z = -4)
-  addBox(-1.95, 2.2, -4, 1.1, 4.9, 0.6, rustMat);
-  addBox(1.95, 2.2, -4, 1.1, 4.9, 0.6, rustMat);
-  addBox(0, 3.8, -4, 2.8, 1.7, 0.6, rustMat);
-
-  // Flickering cold corridor ceiling light
-  const corridorLamp = addBox(0, 4.3, 2.5, 1.1, 0.14, 0.35, createPS1Material({
-    color: 0xd8f8ff,
-    emissive: 0xaaddff,
-    emissiveIntensity: 0.9,
-  }), false);
-  const corridorLight = new THREE.PointLight(0xd4f2ff, 5.5, 18, 1.2);
-  corridorLight.position.set(0, 3.9, 2.5);
-  scene.add(corridorLight);
-
-  // =========================================================
-  // 2. MAIN RITUAL CHAMBER (z = -4 to -24, x = -12 to 12)
-  // =========================================================
-  addBox(0, -0.25, -14, 24, 0.5, 20, floorTileMat); // Floor
-  addBox(0, 8.75, -14, 24, 0.5, 20, concreteMat); // Extra-high ceiling
-
-  // Front wall (z = -4) left & right of doorway
-  addBox(-7.25, 4.25, -4, 9.5, 9.0, 0.5, concreteMat);
-  addBox(7.25, 4.25, -4, 9.5, 9.0, 0.5, concreteMat);
-  addBox(0, 6.15, -4, 5.0, 5.2, 0.5, concreteMat);
-
-  // Back wall (z = -24) with doorway opening to Breathing Chamber (x = -2.5 to 2.5, y = 0 to 3.6)
+  // Front wall of Breathing Chamber (z = -24.25) with sealed doorway
   addBox(-7.375, 4.25, -24.25, 9.75, 9.0, 0.5, concreteMat);
   addBox(7.375, 4.25, -24.25, 9.75, 9.0, 0.5, concreteMat);
   addBox(0, 6.175, -24.25, 5.0, 5.15, 0.5, concreteMat);
@@ -139,83 +107,15 @@ export function buildLiminalDemo(scene, onNotify = null) {
   });
   addBox(0, 3.52, -23.95, 4.6, 0.16, 0.16, breathDoorStripMat, false);
 
-  // Right wall (x = 12) with doorway gap to Sound Room (z = -11 to -17)
+  // West wall of Sound Room (x = 12.25) with doorway gap (z = -11 to -17)
   addBox(12.25, 4.25, -7.5, 0.5, 9.0, 7, concreteMat);
   addBox(12.25, 4.25, -20.5, 0.5, 9.0, 7, concreteMat);
   addBox(12.25, 5.95, -14, 0.5, 5.6, 6, concreteMat);
 
-  // Left wall (x = -12) with doorway gap to Side Alcove (z = -11 to -17)
+  // East wall of Bleeding Eyes Room (x = -12.25) with doorway gap (z = -11 to -17)
   addBox(-12.25, 4.25, -7.5, 0.5, 9.0, 7, concreteMat);
   addBox(-12.25, 4.25, -20.5, 0.5, 9.0, 7, concreteMat);
   addBox(-12.25, 5.95, -14, 0.5, 5.6, 6, concreteMat);
-
-  // 6 Concrete Pillars
-  const pillarCoords = [
-    [-5.5, -9], [5.5, -9],
-    [-5.5, -14], [5.5, -14],
-    [-5.5, -19], [5.5, -19],
-  ];
-  for (const [px, pz] of pillarCoords) {
-    addBox(px, 4.25, pz, 1.3, 8.5, 1.3, concreteMat);
-  }
-
-  // Raised central altar + Glowing White Trash Bin
-  addBox(0, 0.25, -14, 4.2, 0.5, 4.2, rustMat);
-  addBox(0, 0.7, -14, 2.2, 0.4, 2.2, voidMat);
-
-  const whiteBinMat = createPS1Material({
-    color: 0xffffff,
-    emissive: 0xe6fff2,
-    emissiveIntensity: 0.85,
-    side: THREE.DoubleSide,
-  });
-  const whiteBinGroup = new THREE.Group();
-  whiteBinGroup.position.set(0, 1.9, -14);
-  scene.add(whiteBinGroup);
-
-  objLoader.load(
-    './assets/models/white_bin.obj',
-    (obj) => {
-      obj.traverse((child) => {
-        if (!child.isMesh) return;
-        if (!child.geometry.attributes.normal) {
-          child.geometry.computeVertexNormals();
-        }
-        child.material = whiteBinMat;
-      });
-      obj.updateMatrixWorld(true);
-      const rawBox = new THREE.Box3().setFromObject(obj);
-      const size = new THREE.Vector3();
-      rawBox.getSize(size);
-      const scale = 1.55 / Math.max(size.y, 0.001);
-      obj.scale.setScalar(scale);
-      obj.updateMatrixWorld(true);
-
-      const scaledBox = new THREE.Box3().setFromObject(obj);
-      const center = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      obj.position.set(-center.x, -center.y, -center.z);
-      whiteBinGroup.add(obj);
-    },
-    undefined,
-    (err) => console.error('Chyba při načítání white_bin.obj:', err)
-  );
-
-  const binLight = new THREE.PointLight(0xffffff, 4.8, 16, 1.1);
-  binLight.position.set(0, 2.35, -13.2);
-  scene.add(binLight);
-
-  const chamberLight = new THREE.PointLight(0x39ff14, 6.5, 30, 1.1);
-  chamberLight.position.set(0, 3.3, -14);
-  scene.add(chamberLight);
-
-  const hallFillA = new THREE.PointLight(0x9b00ff, 4.2, 26, 1.15);
-  hallFillA.position.set(-7, 6.0, -19);
-  scene.add(hallFillA);
-
-  const hallFillB = new THREE.PointLight(0x39ff14, 4.2, 26, 1.15);
-  hallFillB.position.set(7, 6.0, -9);
-  scene.add(hallFillB);
 
   // =========================================================
   // 3. BLEEDING SUB-BASS EYES ROOM (x = -12 to -24, z = -10 to -18)
@@ -415,27 +315,11 @@ export function buildLiminalDemo(scene, onNotify = null) {
   soundRoomWallLight.position.set(21.2, 3.2, -14.0);
   scene.add(soundRoomWallLight);
 
-  // Real 3D Speaker Wall + JBL Charge 3 + Eyeballs for Head & Bleeding Eyes Room
-  const meltingEyes = [];
+  // Real 3D Speaker Wall + Eyeballs for Bleeding Eyes Room
   gltfLoader.load(
     './assets/models/eyeball.glb',
     (gltf) => {
       preparePS1Model(gltf.scene);
-
-      // Attach eyeballs into the distorted melting head in the back chamber
-      const sockets = [
-        { x: -0.21, y: 0.315, z: 0.385 },
-        { x: 0.21, y: 0.315, z: 0.385 },
-      ];
-      sockets.forEach((sock) => {
-        const eyeMesh = gltf.scene.clone(true);
-        eyeMesh.scale.setScalar(0.145);
-        const eyeWrap = new THREE.Group();
-        eyeWrap.position.set(sock.x, sock.y, sock.z);
-        eyeWrap.add(eyeMesh);
-        headGroup.add(eyeWrap);
-        meltingEyes.push(eyeWrap);
-      });
 
       // Populate all 20 eyes in the Bleeding Eyes Room
       bleedingEyes.forEach((entry) => {
@@ -777,10 +661,10 @@ export function buildLiminalDemo(scene, onNotify = null) {
   );
 
   const puddleMat = createPS1Material({
-    color: 0x39ff14,
-    emissive: 0x22cc11,
-    emissiveIntensity: 0.85,
-    map: createProceduralTexture('toxic', { size: 32 }),
+    color: 0xd80015,
+    emissive: 0x88000e,
+    emissiveIntensity: 1.05,
+    map: loadPS1Tex('./assets/textures/tex_blood_ichor.png'),
   });
   const altarPuddle = new THREE.Mesh(
     new THREE.CylinderGeometry(1.55, 1.65, 0.04, 12),
@@ -789,78 +673,75 @@ export function buildLiminalDemo(scene, onNotify = null) {
   altarPuddle.position.set(0, 0.03, -34.0);
   scene.add(altarPuddle);
 
-  const fleshTex = loadPS1Tex('./assets/textures/tex_biolum_flesh.png');
-  const ichorTex = loadPS1Tex('./assets/textures/tex_blood_ichor.png');
-
-  const headMat = createMeltingMaterial({
-    map: fleshTex,
-    color: 0xffe6f2,
-    emissive: 0x240638,
-    emissiveIntensity: 0.8,
-    meltScale: 0.95,
-  });
-
   const slimeMat = createMeltingMaterial({
-    map: createProceduralTexture('toxic', { size: 32 }),
-    color: 0x6bff3b,
-    emissive: 0x22cc11,
-    emissiveIntensity: 0.9,
-    meltScale: 1.55,
+    map: createProceduralTexture('organic', { size: 32 }),
+    color: 0xd80015,
+    emissive: 0x88000e,
+    emissiveIntensity: 1.05,
+    meltScale: 1.35,
   });
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 2.75, -34.0);
   scene.add(headGroup);
 
-  objLoader.load(
-    './assets/models/melting_head.obj',
-    (obj) => {
-      obj.traverse((child) => {
+  gltfLoader.load(
+    './assets/models/komi_head_ps1.glb',
+    (gltf) => {
+      preparePS1Model(gltf.scene);
+      gltf.scene.traverse((child) => {
         if (!child.isMesh) return;
-        if (!child.geometry.attributes.normal) {
-          child.geometry.computeVertexNormals();
-        }
-        child.material = headMat;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          m.side = THREE.DoubleSide;
+          if (m.name === 'KomiBlush') {
+            m.transparent = true;
+            m.depthWrite = false;
+          }
+          m.needsUpdate = true;
+        });
       });
-      obj.updateMatrixWorld(true);
-      const rawBox = new THREE.Box3().setFromObject(obj);
-      const size = new THREE.Vector3();
-      rawBox.getSize(size);
-      const scale = 2.05 / Math.max(size.y, 0.001);
-      obj.scale.setScalar(scale);
-      obj.updateMatrixWorld(true);
-
-      const scaledBox = new THREE.Box3().setFromObject(obj);
-      const center = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      obj.position.set(-center.x, -center.y, -center.z);
-      headGroup.add(obj);
+      headGroup.add(gltf.scene);
     },
     undefined,
-    (err) => console.error('Chyba při načítání melting_head.obj:', err)
+    (err) => console.error('Chyba při načítání komi_head_ps1.glb:', err)
   );
 
-  // Melting eye-slime streams hanging directly out of both eye sockets + jaw
+  // Crimson under-eye blood beads + curved streams directly under Komi's eyes (+Z front)
+  const komiBloodBeadGeo = new THREE.SphereGeometry(0.055, 7, 6);
   const eyeStreams = [];
-  const streamGeo = new THREE.CylinderGeometry(0.065, 0.018, 0.72, 6, 6);
-  for (const [sx, sy, sz] of [
-    [-0.21, -0.02, 0.44],
-    [0.21, -0.02, 0.44],
-    [0.0, -0.58, 0.28],
-  ]) {
-    const stream = new THREE.Mesh(streamGeo, slimeMat);
-    stream.position.set(sx, sy, sz);
+  const KOMI_EYE_COORDS = [
+    [-0.219, 0.155, 0.34],
+    [0.232, 0.155, 0.34],
+  ];
+  for (const [ex, ey, ez] of KOMI_EYE_COORDS) {
+    const sideSign = ex < 0 ? -1 : 1;
+    const bead = new THREE.Mesh(komiBloodBeadGeo, slimeMat);
+    bead.position.set(ex, ey, ez);
+    bead.scale.set(1.45, 0.85, 0.9);
+    headGroup.add(bead);
+
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ex, ey, ez),
+      new THREE.Vector3(ex + sideSign * 0.01, ey - 0.18, ez + 0.03),
+      new THREE.Vector3(ex - sideSign * 0.01, ey - 0.45, ez - 0.02),
+      new THREE.Vector3(ex - sideSign * 0.03, ey - 0.82, ez - 0.10),
+    ]);
+    const stream = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 12, 0.034, 6, false),
+      slimeMat
+    );
     headGroup.add(stream);
     eyeStreams.push(stream);
   }
 
-  // Falling liquid drops from distorted head down onto the chamber puddle
+  // Falling crimson blood drops from Komi's left & right eyes onto the altar blood puddle
   const dropGeo = new THREE.OctahedronGeometry(0.052, 0);
   const fallingDrops = [];
   const dropSources = [
-    { x: -0.21, y: 0.2, z: 0.45 },
-    { x: 0.21, y: 0.2, z: 0.45 },
-    { x: 0.0, y: -0.55, z: 0.3 },
+    { x: -0.219, y: 0.155, z: 0.34 },
+    { x: 0.232, y: 0.155, z: 0.34 },
   ];
   for (let i = 0; i < 15; i++) {
     const src = dropSources[i % dropSources.length];
@@ -1079,14 +960,20 @@ export function buildLiminalDemo(scene, onNotify = null) {
 
   function setUnlockedLevel(level) {
     setGateStates({
-      soundLocked: false,
+      soundLocked: true,
       eyesLocked: level < 2,
       backLocked: level < 3,
       ophanimLocked: level < 4,
       baileLocked: level < 5,
     });
   }
-  setUnlockedLevel(1);
+  setGateStates({
+    soundLocked: true,
+    eyesLocked: true,
+    backLocked: true,
+    ophanimLocked: true,
+    baileLocked: true,
+  });
 
   function getPlayerRoom(pos) {
     if (!pos) return 'hall';
@@ -1246,11 +1133,6 @@ export function buildLiminalDemo(scene, onNotify = null) {
   // 7B. SHY CORNER KOMI SHOUKO INSTANCES (ALL 4 CORNERS PER ROOM)
   // =========================================================
   const KOMI_CORNER_PLACEMENTS = [
-    // Main Hall (center: 0, -14)
-    { x: -10.3, y: 0.0, z: -5.7, cx: 0, cz: -14, phase: 0.0 },
-    { x: 10.3, y: 0.0, z: -5.7, cx: 0, cz: -14, phase: 1.1 },
-    { x: -10.3, y: 0.0, z: -22.3, cx: 0, cz: -14, phase: 2.2 },
-    { x: 10.3, y: 0.0, z: -22.3, cx: 0, cz: -14, phase: 3.3 },
     // Sound Room (center: 18, -14)
     { x: 13.6, y: 0.0, z: -11.0, cx: 18, cz: -14, phase: 0.5 },
     { x: 13.6, y: 0.0, z: -17.0, cx: 18, cz: -14, phase: 1.6 },
@@ -1266,6 +1148,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
     { x: 4.95, y: 0.0, z: -29.05, cx: 0, cz: -34, phase: 2.5 },
     { x: -4.95, y: 0.0, z: -38.95, cx: 0, cz: -34, phase: 3.6 },
     { x: 4.95, y: 0.0, z: -38.95, cx: 0, cz: -34, phase: 4.7 },
+    // LVL 4: Ophanim Crypt (purple/pink room) — crying Komi facing player
+    { x: -19.0, y: 0.0, z: -34.0, cx: -9.2, cz: -34.0, phase: 2.8, crying: true },
   ];
 
   gltfLoader.load(
@@ -1307,6 +1191,36 @@ export function buildLiminalDemo(scene, onNotify = null) {
 
         clone.position.set(spec.x, spec.y, spec.z);
         clone.rotation.y = Math.atan2(spec.cx - spec.x, spec.cz - spec.z);
+
+        if (spec.crying) {
+          const komiCryMat = createPS1Material({
+            color: 0xd80015,
+            emissive: 0x88000e,
+            emissiveIntensity: 1.1,
+          });
+          applyPS1KomiShyIdle(komiCryMat, spec.phase);
+          const cryBeadGeo = new THREE.SphereGeometry(0.011, 6, 5);
+          for (const sideSign of [-1, 1]) {
+            const ex = sideSign * 0.036;
+            const bead = new THREE.Mesh(cryBeadGeo, komiCryMat);
+            bead.position.set(ex, 1.872, 0.052);
+            bead.scale.set(1.3, 0.85, 0.9);
+            clone.add(bead);
+
+            const tearCurve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(ex, 1.872, 0.052),
+              new THREE.Vector3(ex + sideSign * 0.002, 1.835, 0.056),
+              new THREE.Vector3(ex - sideSign * 0.002, 1.78, 0.052),
+              new THREE.Vector3(ex - sideSign * 0.004, 1.72, 0.044),
+            ]);
+            const stream = new THREE.Mesh(
+              new THREE.TubeGeometry(tearCurve, 10, 0.0065, 5, false),
+              komiCryMat
+            );
+            clone.add(stream);
+          }
+        }
+
         scene.add(clone);
       });
     },
@@ -1326,6 +1240,114 @@ export function buildLiminalDemo(scene, onNotify = null) {
   const baileSoundOrigin = new THREE.Vector3(13.8, 2.5, -34.0);
   const winterSoundOrigin = new THREE.Vector3(0, 2.0, -140.0);
   const citySoundOrigin = new THREE.Vector3(0, 3.0, -385.0);
+
+  // =========================================================
+  // 7C. VARIED SUB-BASS SPEAKERS ACROSS ALL ROOMS
+  // =========================================================
+  const extraSpeakers = [];
+  function loadVariedSpeakers(url, placements) {
+    gltfLoader.load(
+      url,
+      (gltf) => {
+        preparePS1Model(gltf.scene);
+        gltf.scene.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        const normScale = 1.0 / Math.max(rawSize.y, 0.001);
+        gltf.scene.scale.setScalar(normScale);
+        gltf.scene.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(gltf.scene);
+        const ct = new THREE.Vector3();
+        sb.getCenter(ct);
+        gltf.scene.position.set(-ct.x, -sb.min.y, -ct.z);
+
+        for (const spec of placements) {
+          const wrap = new THREE.Group();
+          wrap.add(gltf.scene.clone(true));
+          wrap.position.set(spec.x, spec.y || 0, spec.z);
+          wrap.rotation.y = spec.rotY || 0;
+          const h = spec.height || 1.5;
+          wrap.scale.setScalar(h);
+          scene.add(wrap);
+          extraSpeakers.push({ group: wrap, baseScale: h, phase: spec.phase || 0 });
+        }
+      },
+      undefined,
+      (err) => console.error(`Chyba při načítání ${url}:`, err)
+    );
+  }
+
+  loadVariedSpeakers('./assets/models/speaker_tower.glb', [
+    // Crash Warp Room
+    { x: -20.5, y: 0, z: 133.2, rotY: Math.atan2(20.5, 6.8), height: 2.35, phase: 0.0 },
+    { x: -20.5, y: 0, z: 146.8, rotY: Math.atan2(20.5, -6.8), height: 2.35, phase: 0.5 },
+    { x: -16.8, y: 0, z: 124.2, rotY: Math.atan2(16.8, 15.8), height: 2.35, phase: 1.0 },
+    { x: 16.8, y: 0, z: 124.2, rotY: Math.atan2(-16.8, 15.8), height: 2.35, phase: 1.5 },
+    { x: 20.5, y: 0, z: 133.2, rotY: Math.atan2(-20.5, 6.8), height: 2.35, phase: 2.0 },
+    { x: 20.5, y: 0, z: 146.8, rotY: Math.atan2(-20.5, -6.8), height: 2.35, phase: 2.5 },
+    { x: 16.8, y: 0, z: 155.8, rotY: Math.atan2(-16.8, -15.8), height: 2.35, phase: 3.0 },
+    // LVL 1 Sound Room
+    { x: 20.6, y: 0, z: -12.1, rotY: -Math.PI * 0.68, height: 1.85, phase: 0.4 },
+    { x: 20.6, y: 0, z: -15.9, rotY: -Math.PI * 0.32, height: 1.85, phase: 1.1 },
+    // LVL 2 Bleeding Eyes Room
+    { x: -20.4, y: 0, z: -11.6, rotY: Math.PI * 0.72, height: 1.85, phase: 1.7 },
+    { x: -20.4, y: 0, z: -16.4, rotY: Math.PI * 0.28, height: 1.85, phase: 2.3 },
+    // LVL 4 Ophanim Crypt
+    { x: -18.8, y: 0, z: -29.8, rotY: Math.PI * 0.75, height: 2.0, phase: 0.8 },
+    { x: -18.8, y: 0, z: -38.2, rotY: Math.PI * 0.25, height: 2.0, phase: 1.9 },
+    // LVL 5 Baile Cash Vault
+    { x: 18.8, y: 0, z: -29.8, rotY: -Math.PI * 0.75, height: 2.0, phase: 1.2 },
+    { x: 18.8, y: 0, z: -38.2, rotY: -Math.PI * 0.25, height: 2.0, phase: 2.4 },
+    // LVL 6 Empty Rainy City
+    { x: -7.2, y: 0, z: -372.0, rotY: Math.PI / 2, height: 3.1, phase: 0.3 },
+    { x: 7.2, y: 0, z: -372.0, rotY: -Math.PI / 2, height: 3.1, phase: 1.4 },
+    { x: -7.2, y: 0, z: -392.0, rotY: Math.PI / 2, height: 3.1, phase: 2.5 },
+    { x: 7.2, y: 0, z: -392.0, rotY: -Math.PI / 2, height: 3.1, phase: 3.6 },
+    // LVL 7 Winter Forest
+    { x: -5.4, y: 0, z: -136.0, rotY: 0.55, height: 2.3, phase: 0.6 },
+    { x: 5.4, y: 0, z: -136.0, rotY: -0.55, height: 2.3, phase: 1.8 },
+  ]);
+
+  loadVariedSpeakers('./assets/models/sat_central_speaker.glb', [
+    // Crash Warp Room
+    { x: -7.2, y: 0, z: 120.5, rotY: 0.28, height: 1.75, phase: 0.2 },
+    { x: 7.2, y: 0, z: 120.5, rotY: -0.28, height: 1.75, phase: 0.9 },
+    { x: 7.2, y: 0, z: 158.8, rotY: Math.PI - 0.28, height: 1.75, phase: 1.6 },
+    // LVL 1 Sound Room
+    { x: 17.5, y: 0, z: -11.3, rotY: -0.35, height: 1.35, phase: 0.7 },
+    { x: 17.5, y: 0, z: -16.7, rotY: -Math.PI + 0.35, height: 1.35, phase: 1.5 },
+    // LVL 3 Breathing Chamber (Komi Head)
+    { x: -2.9, y: 0, z: -35.8, rotY: 0.45, height: 1.65, phase: 0.3 },
+    { x: 2.9, y: 0, z: -35.8, rotY: -0.45, height: 1.65, phase: 1.1 },
+    // LVL 4 Ophanim Crypt
+    { x: -13.8, y: 0, z: -38.8, rotY: 0.0, height: 1.55, phase: 1.9 },
+    // LVL 5 Baile Cash Vault
+    { x: 13.8, y: 0, z: -29.2, rotY: Math.PI, height: 1.55, phase: 2.2 },
+    // LVL 6 Empty Rainy City
+    { x: -7.2, y: 0, z: -382.0, rotY: Math.PI / 2, height: 2.4, phase: 0.5 },
+    { x: 7.2, y: 0, z: -382.0, rotY: -Math.PI / 2, height: 2.4, phase: 1.7 },
+  ]);
+
+  loadVariedSpeakers('./assets/models/jbl_speaker.glb', [
+    // Crash Warp Room (1x)
+    { x: 0.0, y: 0, z: 146.2, rotY: Math.PI, height: 1.05, phase: 0.4 },
+    // LVL 4 Ophanim Crypt (purple/pink room, 1x)
+    { x: -13.8, y: 0, z: -29.2, rotY: Math.PI, height: 1.15, phase: 2.1 },
+  ]);
+
+  loadVariedSpeakers('./assets/models/center_speaker.glb', [
+    // LVL 2 Bleeding Eyes Room
+    { x: -16.2, y: 0, z: -11.4, rotY: 0.35, height: 1.35, phase: 0.4 },
+    { x: -16.2, y: 0, z: -16.6, rotY: Math.PI - 0.35, height: 1.35, phase: 1.3 },
+    // LVL 3 Breathing Chamber (Komi Head)
+    { x: -3.2, y: 0, z: -31.8, rotY: Math.PI * 0.72, height: 1.35, phase: 0.5 },
+    { x: 3.2, y: 0, z: -31.8, rotY: -Math.PI * 0.72, height: 1.35, phase: 1.4 },
+    // LVL 5 Baile Cash Vault
+    { x: 13.8, y: 0, z: -38.8, rotY: 0.0, height: 1.45, phase: 2.3 },
+    // LVL 7 Winter Forest
+    { x: 0.0, y: 0, z: -142.0, rotY: 0.0, height: 1.75, phase: 0.2 },
+  ]);
 
   // =========================================================
   // 8. SCATTERED 3D MONEY STACKS (money.glb ACROSS ALL ROOMS)
@@ -1597,11 +1619,9 @@ export function buildLiminalDemo(scene, onNotify = null) {
     // 5 Outer Chambers of Crash 3 Time Twister Warp Room (Levels 1-5)
     { x: -27.1, z: 140.0, color: 0x39ff14, label: 'LVL 1 · SOUND ROOM', targetLevel: 1, spawnPos: new THREE.Vector3(14.6, 0.05, -14.0), spawnYaw: -Math.PI / 2, chamberLight: true },
     { x: -13.3, z: 117.0, color: 0xff1144, label: 'LVL 2 · MÍSTNOST OČÍ', targetLevel: 2, spawnPos: new THREE.Vector3(-14.8, 0.05, -14.0), spawnYaw: Math.PI / 2, chamberLight: true },
-    { x: 13.6, z: 116.4, color: 0x15d628, label: 'LVL 3 · KOMORA S HLAVOU', targetLevel: 3, spawnPos: new THREE.Vector3(0.0, 0.05, -29.2), spawnYaw: 0, chamberLight: true },
+    { x: 13.6, z: 116.4, color: 0x15d628, label: 'LVL 3 · KOMORA S KOMI', targetLevel: 3, spawnPos: new THREE.Vector3(0.0, 0.05, -29.2), spawnYaw: 0, chamberLight: true },
     { x: 27.8, z: 140.0, color: 0x9b00ff, label: 'LVL 4 · OPHANIM KRYPTA', targetLevel: 4, spawnPos: new THREE.Vector3(-9.2, 0.05, -34.0), spawnYaw: Math.PI / 2, chamberLight: true },
     { x: 13.5, z: 162.9, color: 0x39ff14, label: 'LVL 5 · BAILE CASH VAULT', targetLevel: 5, spawnPos: new THREE.Vector3(9.2, 0.05, -34.0), spawnYaw: -Math.PI / 2, chamberLight: true },
-    // Central Rotunda Pad (Main Hall — Level 6 & 7 unlock automatically after finishing all 5 levels)
-    { x: 0.0, z: 145.4, color: 0xf2f2f2, label: 'HLAVNÍ SÁL (POPELNICE)', targetLevel: 1, spawnPos: HALL_SPAWN, spawnYaw: 0, chamberLight: false, isMainHall: true },
   ];
 
   const warpPads = [];
@@ -1670,21 +1690,7 @@ export function buildLiminalDemo(scene, onNotify = null) {
   }
   setWarpUnlockedLevel(1, new Set());
 
-  // Return-to-Warp-Room portals from Main Hall Spawn Corridor & Empty Rainy City
-  createWarpPad({
-    x: 0.0,
-    z: 2.0,
-    color: 0xd4a8ff,
-    label: 'CRASH 3 WARP ROOM',
-    prompt: '[E] NÁVRAT DO CRASH WARP ROOMU',
-    radius: 2.6,
-    onTrigger: ({ onTeleportWarpRoom }) => {
-      if (onTeleportWarpRoom) {
-        onTeleportWarpRoom();
-      }
-    },
-  });
-
+  // Return-to-Warp-Room portal from Empty Rainy City
   createWarpPad({
     x: 0.0,
     z: -365.0,
@@ -1704,50 +1710,6 @@ export function buildLiminalDemo(scene, onNotify = null) {
   // =========================================================
   let ritualMode = 0; // 0 = toxic green, 1 = deep purple void
   let jitterBoostTimer = 0;
-
-  const messages = [
-    'SIGNÁL PŘEPNUT: TOXIC CORE [F-MIN]',
-    'SIGNÁL PŘEPNUT: PURPLE VOID [GLITCH]',
-  ];
-
-  interactables.push({
-    position: new THREE.Vector3(0, 1.8, -14),
-    radius: 3.4,
-    prompt: '[E] DOTKNOUT SE POPELNICE',
-    onInteract: ({ setStatusMessage }) => {
-      ritualMode = 1 - ritualMode;
-      jitterBoostTimer = 1.1;
-
-      if (ritualMode === 1) {
-        scene.fog.color.setHex(0x160224);
-        scene.background.setHex(0x0c0114);
-        chamberLight.color.setHex(0x9b00ff);
-        binLight.color.setHex(0xd6a8ff);
-        headMat.map = ichorTex;
-        headMat.emissive.setHex(0x360842);
-        slimeMat.color.setHex(0xc04dff);
-        slimeMat.emissive.setHex(0x9b00ff);
-        puddleMat.color.setHex(0x9b00ff);
-        puddleMat.emissive.setHex(0x7a00cc);
-      } else {
-        scene.fog.color.setHex(0x090310);
-        scene.background.setHex(0x050208);
-        chamberLight.color.setHex(0x39ff14);
-        binLight.color.setHex(0xffffff);
-        headMat.map = fleshTex;
-        headMat.emissive.setHex(0x240638);
-        slimeMat.color.setHex(0x6bff3b);
-        slimeMat.emissive.setHex(0x22cc11);
-        puddleMat.color.setHex(0x39ff14);
-        puddleMat.emissive.setHex(0x22cc11);
-      }
-      headMat.needsUpdate = true;
-
-      if (setStatusMessage) {
-        setStatusMessage(messages[ritualMode]);
-      }
-    },
-  });
 
   interactables.push({
     position: new THREE.Vector3(19.2, 1.2, -14),
@@ -1968,30 +1930,6 @@ export function buildLiminalDemo(scene, onNotify = null) {
       kd.mesh.position.set(kd.x, kd.y, kd.z);
     }
 
-    // Front Main Hall: Glowing White Trash Bin + 20-80 Hz Green/Purple Drop Flash
-    whiteBinGroup.rotation.y += dt * (0.9 + sub * 5.5);
-    whiteBinGroup.position.y = 1.9 + Math.sin(time * 2.4) * 0.12 + sub * 0.32;
-    whiteBinGroup.scale.setScalar(1.0 + sub * 0.48 + dropTransient * 0.34);
-    whiteBinMat.emissiveIntensity = 0.85 + sub * 1.15 + dropTransient * 0.65;
-    binLight.intensity = 4.8 + sub * 6.5 + dropTransient * 4.0;
-
-    if (isSubDrop) {
-      const strobeA = Math.sin(time * (14.0 + sub * 24.0)) > 0;
-      chamberLight.color.copy(strobeA ? greenCol : purpleCol);
-      hallFillA.color.copy(strobeA ? purpleCol : greenCol);
-      hallFillB.color.copy(strobeA ? greenCol : purpleCol);
-      chamberLight.intensity = 6.2 + sub * 11.5 + dropTransient * 5.5;
-      hallFillA.intensity = 4.2 + sub * 7.5;
-      hallFillB.intensity = 4.2 + sub * 7.5;
-    } else {
-      chamberLight.color.copy(ritualMode === 1 ? purpleCol : greenCol);
-      hallFillA.color.copy(purpleCol);
-      hallFillB.color.copy(greenCol);
-      chamberLight.intensity = 6.2 + sub * 5.5;
-      hallFillA.intensity = 3.8 + sub * 2.5;
-      hallFillB.intensity = 3.8 + sub * 2.5;
-    }
-
     // Left Bleeding Eyes Room: Eyelids snap open to 20-80 Hz sub-bass & bleed underneath
     eyeRoomRedLight.intensity = 4.8 + sub * 9.5 + dropTransient * 4.0;
     eyeRoomPurpleLight.intensity = 4.0 + sub * 6.5;
@@ -2058,18 +1996,6 @@ export function buildLiminalDemo(scene, onNotify = null) {
     headGroup.position.y =
       2.75 + Math.sin(time * 1.8) * 0.1 + sub * 0.24;
 
-    for (let i = 0; i < meltingEyes.length; i++) {
-      const eyeWrap = meltingEyes[i];
-      const twitch = Math.sin(time * 7.5 + i * 2.3) * 0.1 * dropTransient;
-      eyeWrap.scale.set(
-        1.0 + sub * 0.16,
-        1.08 + sub * 0.75 + dropTransient * 0.85,
-        1.0 + sub * 0.4 + dropTransient * 0.3
-      );
-      eyeWrap.position.y = 0.315 - (sub * 0.05 + dropTransient * 0.06);
-      eyeWrap.rotation.y = twitch;
-    }
-
     for (const stream of eyeStreams) {
       stream.scale.set(
         1.0 + sub * 0.18,
@@ -2120,6 +2046,15 @@ export function buildLiminalDemo(scene, onNotify = null) {
       const pBreath = 0.22 * (0.5 + 0.5 * Math.sin(breathPhase + panel.phase));
       panel.group.scale.z = 1.0 + pBreath + smoothWallSub * 1.45 + kickHit * 0.65;
       panel.group.scale.x = 1.0 + smoothWallSub * 0.03;
+    }
+
+    for (const sp of extraSpeakers) {
+      const spBreath = 1.0 + smoothWallSub * 0.26 + kickHit * 0.14 + Math.max(0, Math.sin(breathPhase + sp.phase)) * 0.05;
+      sp.group.scale.set(
+        sp.baseScale * (1.0 + smoothWallSub * 0.16 + kickHit * 0.08),
+        sp.baseScale * spBreath,
+        sp.baseScale * (1.0 + smoothWallSub * 0.16 + kickHit * 0.08)
+      );
     }
 
     // Breathing Chamber audio automation (surge gated on drop transients)
@@ -2184,12 +2119,6 @@ export function buildLiminalDemo(scene, onNotify = null) {
     breathingCoreLight.color.lerpColors(purpleCol, greenCol, coreMix * 0.8);
     breathingCoreLight.intensity = 5.4 + smoothDrive * 8.0 + smoothPunch * 4.5;
     breathingRimLight.intensity = 3.8 + smoothMid * 6.0 + smoothDrive * 4.0;
-
-    // Creepy corridor lamp flicker
-    const flicker =
-      Math.sin(time * 19.0) * Math.sin(time * 4.7) > 0.76 ? 0.25 : 1.0;
-    corridorLight.intensity = 5.5 * flicker;
-    corridorLamp.material.emissiveIntensity = 0.9 * flicker;
 
     // Audio-reactive Camera FOV, Bass Shake, Drop-Transient Flash & Sub-Bass Distortion
     const inBreathingRoom =
@@ -2432,7 +2361,8 @@ export function buildLiminalDemo(scene, onNotify = null) {
     colliders,
     interactables,
     WARP_SPAWN,
-    HALL_SPAWN,
+    WARP_DESTINATIONS,
+    HALL_SPAWN: WARP_SPAWN,
     WINTER_SPAWN,
     CITY_SPAWN,
     SPITFIRE_SPAWN: CITY_SPAWN,
